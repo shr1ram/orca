@@ -39,3 +39,28 @@ export function getShownWorkspaceIds(
 }
 
 const EMPTY_IDS: readonly string[] = []
+
+/**
+ * Drops cells whose workspace is gone (deleted, moved, rekeyed), so numbering, shortcuts, Back to view
+ * and capacity only see live cells. A view left with one cell ends, as when its × is used.
+ */
+export function pruneGridView(isLive: (workspaceId: string) => boolean): void {
+  const state = gridViewStore.getState()
+  if (state.columns.every((column) => column.every(isLive))) {
+    return
+  }
+  const columns = state.columns
+    .map((column) => column.filter(isLive))
+    .filter((column) => column.length > 0)
+  if (gridViewWorkspaceIds(columns).length < 2) {
+    gridViewStore.setState(CLOSED)
+    return
+  }
+  gridViewStore.setState({
+    columns,
+    returnWorkspaceId:
+      state.returnWorkspaceId !== null && isLive(state.returnWorkspaceId)
+        ? state.returnWorkspaceId
+        : null
+  })
+}
