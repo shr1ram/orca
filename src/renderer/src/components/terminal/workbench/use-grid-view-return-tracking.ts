@@ -1,3 +1,4 @@
+import { focusActiveCellForRightSidebar } from '@/lib/workspace/grid-view/grid-view-activation'
 import { useEffect, useRef } from 'react'
 import { useAppStore } from '@/store'
 import { enterGridViewFocus, gridViewStore } from '@/lib/workspace/grid-view/grid-view-store'
@@ -22,4 +23,24 @@ export function useGridViewReturnTracking(): void {
       enterGridViewFocus(previous)
     }
   }, [activeWorktreeId])
+}
+
+/**
+ * Every right-sidebar opener (shortcuts, menus, find in files, terminal selection search, bots, plugins,
+ * review panels, reveal in explorer) bumps the route request. The grid hides the sidebar, so while the
+ * grid shows, the request opens the active cell alone, where the sidebar shows.
+ */
+export function useRightSidebarRequestsLeaveGrid(): void {
+  useEffect(
+    () =>
+      useAppStore.subscribe((state, previous) => {
+        if (
+          state.rightSidebarRouteRequestId !== previous.rightSidebarRouteRequestId &&
+          focusActiveCellForRightSidebar()
+        ) {
+          state.setRightSidebarOpen(true)
+        }
+      }),
+    []
+  )
 }
