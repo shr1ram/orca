@@ -87,40 +87,42 @@ export const WorktreeSplitSurface = React.memo(function WorktreeSplitSurface({
       }
       style={cellStyle}
       onPointerDownCapture={onCellPointerDown ? () => onCellPointerDown(worktreeId) : undefined}
+      // Focus reaching a cell another way (Tab, assistive tech) makes it the active one too.
+      onFocusCapture={onCellPointerDown ? () => onCellPointerDown(worktreeId) : undefined}
       inert={!isVisible}
       aria-hidden={!isVisible}
       data-workspace-surface-id={worktreeId}
     >
-      {surfaceReleased ? null : (
-        <GridViewCellContext.Provider value={cellStyle !== undefined}>
+      <GridViewCellContext.Provider value={cellStyle !== undefined}>
+        {surfaceReleased ? null : (
           <TabGroupSplitLayout
             layout={layout}
             worktreeId={worktreeId}
             focusedGroupId={focusedGroupId}
             isWorktreeActive={isVisible}
           />
-        </GridViewCellContext.Provider>
-      )}
-      <WorkspacePaneOverlayLayers
-        worktreeId={worktreeId}
-        worktreePath={worktreePath}
-        isVisible={isVisible}
-        shouldMeasureHiddenWorktree={shouldMeasureHiddenWorktree}
-        hiddenTerminalPrewarm={prewarmStage === 'mount' ? null : prewarmStage}
-        shouldColdParkTerminalPanes={shouldColdParkTerminalPanes}
-        isForceParked={isForceParked}
-        activityTerminalPortals={activityTerminalPortals}
-        backgroundMountTabIds={backgroundMountTabIds}
-        activationDeferredMountTabIds={activationDeferredMountTabIds}
-        surfaceReleased={surfaceReleased}
-        mountRetainedBrowserOverlay={shouldMountRetainedBrowserOverlay({
-          isWorktreeVisible: isVisible,
-          hasDeferredBackgroundMounts: hasPendingBackgroundMounts,
-          needsBrowserGuestPaint
-        })}
-        mountEmulatorOverlay={isVisible || !hasPendingBackgroundMounts}
-        useWindowChatSurface
-      />
+        )}
+        <WorkspacePaneOverlayLayers
+          worktreeId={worktreeId}
+          worktreePath={worktreePath}
+          isVisible={isVisible}
+          shouldMeasureHiddenWorktree={shouldMeasureHiddenWorktree}
+          hiddenTerminalPrewarm={prewarmStage === 'mount' ? null : prewarmStage}
+          shouldColdParkTerminalPanes={shouldColdParkTerminalPanes}
+          isForceParked={isForceParked}
+          activityTerminalPortals={activityTerminalPortals}
+          backgroundMountTabIds={backgroundMountTabIds}
+          activationDeferredMountTabIds={activationDeferredMountTabIds}
+          surfaceReleased={surfaceReleased}
+          mountRetainedBrowserOverlay={shouldMountRetainedBrowserOverlay({
+            isWorktreeVisible: isVisible,
+            hasDeferredBackgroundMounts: hasPendingBackgroundMounts,
+            needsBrowserGuestPaint
+          })}
+          mountEmulatorOverlay={isVisible || !hasPendingBackgroundMounts}
+          useWindowChatSurface
+        />
+      </GridViewCellContext.Provider>
     </div>
   )
 })

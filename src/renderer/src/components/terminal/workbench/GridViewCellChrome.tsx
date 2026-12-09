@@ -15,6 +15,7 @@ import {
 } from '@/lib/workspace/grid-view/grid-view-activation'
 import { cn } from '@/lib/class-names'
 import { useGridCellHeaderDrag } from './use-grid-cell-header-drag'
+import { focusActiveGridCell } from './focus-active-grid-cell'
 
 export const GRID_VIEW_CELL_HEADER_PX = 28
 
@@ -100,7 +101,14 @@ export function GridViewCellChrome({
             startHeaderDrag(event)
           }
         }}
-        onDoubleClick={inGrid ? () => focusGridCell(rect.workspaceId) : undefined}
+        onDoubleClick={
+          inGrid
+            ? () => {
+                focusGridCell(rect.workspaceId)
+                focusActiveGridCell()
+              }
+            : undefined
+        }
       >
         {/* Same spacer the top tab strip keeps, so the floating sidebar header (traffic lights, toggle,
             back/forward) sits beside the header, not over it. */}
@@ -118,7 +126,10 @@ export function GridViewCellChrome({
             data-grid-view-cell-number={number}
             disabled={!inGrid}
             title={inGrid ? t('gridView.cell.focus', 'Show alone') : undefined}
-            onClick={() => focusGridCell(rect.workspaceId)}
+            onClick={() => {
+              focusGridCell(rect.workspaceId)
+              focusActiveGridCell()
+            }}
           >
             {number}
           </button>
@@ -143,7 +154,10 @@ export function GridViewCellChrome({
           <Button
             variant="ghost"
             size="xs"
-            onClick={backToGridView}
+            onClick={() => {
+              backToGridView()
+              focusActiveGridCell()
+            }}
             title={withShortcutHint(t('gridView.cell.back', 'Back to view'), backShortcut)}
             data-grid-view-back=""
           >

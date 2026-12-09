@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { useAppStore } from '@/store/index'
 import { addAppKeyListener, removeAppKeyListener } from '@/lib/keyboard/app-keyboard-router'
 import { getShortcutPlatform } from '@/lib/keyboard/shortcut-platform'
+import { focusActiveGridCell } from './focus-active-grid-cell'
 import { matchGridViewShortcut } from '../../../../../shared/keybindings/grid-view-shortcuts'
 import {
   closeGridView,
@@ -58,7 +59,9 @@ export function useGridViewShortcuts(): void {
         activateGridNeighbour(shortcut.direction)
       } else {
         closeGridView()
+        return
       }
+      focusActiveGridCell()
     }
     addAppKeyListener('keydown', onKeyDown, { first: true })
     return () => removeAppKeyListener('keydown', onKeyDown)
