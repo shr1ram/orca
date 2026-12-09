@@ -3,6 +3,7 @@ import { SYNC_FIT_PANES_EVENT } from '@/constants/terminal'
 import { tabGroupBodyAnchorName } from './tab-group-body-anchor'
 import { subscribeTabGroupBodyRect, type TabGroupBodyRect } from './tab-group-body-geometry'
 import { useTabGroupOverlayFrame } from './use-tab-group-overlay-frame'
+import { activateGridCell } from '@/lib/workspace/grid-view/grid-view-activation'
 
 const HAS_CSS_ANCHOR_POSITIONING =
   typeof CSS !== 'undefined' &&
@@ -148,6 +149,13 @@ export function RetainedPaneHost({
       onFocusOwningGroup(groupId)
     }
   }, [groupId, onFocusOwningGroup])
+  // Chats render beside the grid cells, so a press here must activate its cell itself.
+  const pressPane = useCallback(() => {
+    activateGridCell(worktreeId)
+    if (groupId !== undefined && onFocusOwningGroup) {
+      onFocusOwningGroup(groupId)
+    }
+  }, [groupId, onFocusOwningGroup, worktreeId])
 
   const paneFrame = useTabGroupOverlayFrame(worktreeId, groupId)
 
@@ -163,7 +171,7 @@ export function RetainedPaneHost({
       {...identity}
       inert={!isVisible}
       aria-hidden={!isVisible}
-      onPointerDown={focusGroup}
+      onPointerDown={pressPane}
       onFocusCapture={focusGroup}
     >
       {awaitsFirstFallbackRect ? null : children}

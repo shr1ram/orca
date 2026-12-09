@@ -23,6 +23,7 @@ import { getIndexedWorktreeMap } from '@/store/slices/worktrees/listing/worktree
 import { selectKnownWorktreeById } from '@/store/workspaces/selection/known-worktree-selection'
 import { isFloatingWorkspaceId } from '../../../../../shared/workspace/identity/floating-workspace-worktree'
 import type { AppState } from '../../../store/types'
+import { useShownWorkspaceIds } from '@/lib/workspace/grid-view/grid-view-store'
 
 /** Activation admits detected rows the sidebar hides; without a surface the active workspace renders blank. */
 function selectUnlistedActiveWorktreePath(state: AppState): string | null {
@@ -54,6 +55,8 @@ export function useTerminalWorkspaceFoundation() {
   const folderWorkspaces = useAppStore((state) => selectFolderWorkspaces(state))
   const activeWorktreeId = useAppStore((state) => state.activeWorktreeId)
   const renderedActiveWorktreeId = activeWorktreeId
+  // On screen in the workbench: the active workspace, or every grid cell while the grid shows.
+  const shownWorktreeIds = useShownWorkspaceIds(renderedActiveWorktreeId)
   const activeWorktreeDeferralHostId = useAppStore((state) =>
     getResolvedExecutionHostIdForWorktree(state, renderedActiveWorktreeId)
   )
@@ -138,6 +141,7 @@ export function useTerminalWorkspaceFoundation() {
     workspaceSurfaceIdSet,
     activeWorktreeId,
     renderedActiveWorktreeId,
+    shownWorktreeIds,
     activeWorktreeDeferralHostId,
     activeView,
     tabsByWorktree,

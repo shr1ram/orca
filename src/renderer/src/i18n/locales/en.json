@@ -33681,5 +33681,19 @@
       "alwaysAllow": "Always allow {{host}}",
       "cancel": "Cancel"
     }
+  },
+  "gridView": {
+    "menu": {
+      "addToView": "Add to View",
+      "viewFull": "View Is Full"
+    },
+    "palette": {
+      "closeView": "Close View",
+      "closeViewDescription": "End the grid view; its workspaces keep running.",
+      "verbs": {
+        "closeGrid": "close grid",
+        "closeView": "close view"
+      }
+    }
   }
 }

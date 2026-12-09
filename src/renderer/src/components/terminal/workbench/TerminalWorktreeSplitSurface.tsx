@@ -22,6 +22,8 @@ export const WorktreeSplitSurface = React.memo(function WorktreeSplitSurface({
   layout,
   focusedGroupId,
   isVisible,
+  cellStyle,
+  onCellPointerDown,
   shouldMeasureHiddenWorktree,
   prewarmStage,
   shouldColdParkTerminalPanes,
@@ -36,6 +38,9 @@ export const WorktreeSplitSurface = React.memo(function WorktreeSplitSurface({
   layout: TabGroupLayoutNode
   focusedGroupId?: string
   isVisible: boolean
+  /** Grid view: places this surface in its cell instead of filling the workbench. */
+  cellStyle?: React.CSSProperties
+  onCellPointerDown?: (worktreeId: string) => void
   shouldMeasureHiddenWorktree: boolean
   /** Hover intent: mount, then lay out, then render the revealable terminals while hidden. */
   prewarmStage: TerminalPrewarmStage | null
@@ -79,6 +84,8 @@ export const WorktreeSplitSurface = React.memo(function WorktreeSplitSurface({
             ? 'absolute inset-0 flex opacity-0 pointer-events-none'
             : 'absolute inset-0 hidden'
       }
+      style={cellStyle}
+      onPointerDownCapture={onCellPointerDown ? () => onCellPointerDown(worktreeId) : undefined}
       inert={!isVisible}
       aria-hidden={!isVisible}
       data-workspace-surface-id={worktreeId}
