@@ -1,6 +1,7 @@
 import type React from 'react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
+  addToGridView,
   gridViewDropSides,
   type GridViewCellRect,
   type GridViewColumns,
@@ -34,6 +35,16 @@ function nearestSide(
     (best, side) => (best === null || distance[side] < distance[best] ? side : best),
     null
   )
+}
+
+const ALL_SIDES: readonly GridViewDropSide[] = ['left', 'right', 'top', 'bottom']
+
+/** A cell outside the view (focus mode on another workspace) takes a drop anywhere while the view has room. */
+function dropSidesFor(columns: GridViewColumns, anchorId: string): readonly GridViewDropSide[] {
+  if (columns.some((column) => column.includes(anchorId))) {
+    return gridViewDropSides(columns, anchorId)
+  }
+  return addToGridView(columns, anchorId) ? ALL_SIDES : []
 }
 
 /**
@@ -70,7 +81,7 @@ export function GridViewDropLayer({
         ? nearestSide(
             (fx - rect.left) / rect.width,
             (fy - rect.top) / rect.height,
-            gridViewDropSides(columns, rect.workspaceId)
+            dropSidesFor(columns, rect.workspaceId)
           )
         : null
       return { target: rect && side ? { columns, anchorId: rect.workspaceId, side } : null }

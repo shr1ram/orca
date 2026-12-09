@@ -1,7 +1,14 @@
 import { createStore } from 'zustand/vanilla'
 import { activateAndRevealWorkspace } from '@/lib/workspace/activation/worktree-activation'
-import { insertIntoGridView, type GridViewColumns, type GridViewDropSide } from './grid-view-layout'
+import {
+  addToGridView,
+  insertIntoGridView,
+  type GridViewColumns,
+  type GridViewDropSide
+} from './grid-view-layout'
 import { setGridViewColumns } from './grid-view-store'
+import { useAppStore } from '@/store'
+import { selectWorktreesByRepo } from '@/store/workspaces/catalog/workspace-record-fields'
 
 // Bridge from the sidebar's pointer drag (not HTML5 drag) to the grid's drop layer.
 type SidebarDragPointer = { x: number; y: number } | null
@@ -48,6 +55,17 @@ export function endGridViewSidebarDrag(): void {
 }
 
 /** True when the release landed on the grid, which then owns the drop (even a refused one). */
+/** Beside the anchor cell; an anchor outside the view (focus mode elsewhere) just adds to the view. */
+function insertBesideOrAdd(
+  target: GridViewDropTarget,
+  workspaceId: string
+): GridViewColumns | null {
+  const anchorInView = target.columns.some((column) => column.includes(target.anchorId))
+  return anchorInView
+    ? insertIntoGridView(target.columns, workspaceId, target.anchorId, target.side)
+    : addToGridView(target.columns, workspaceId)
+}
+
 export function commitGridViewSidebarDrop(
   x: number,
   y: number,
@@ -59,13 +77,16 @@ export function commitGridViewSidebarDrop(
     return false
   }
   const [workspaceId] = workspaceIds
-  const next =
-    hit.target && workspaceId
-      ? insertIntoGridView(hit.target.columns, workspaceId, hit.target.anchorId, hit.target.side)
-      : null
+  const next = hit.target && workspaceId ? insertBesideOrAdd(hit.target, workspaceId) : null
   if (next && workspaceId) {
     setGridViewColumns(next)
     activateAndRevealWorkspace(workspaceId)
   }
   return true
+}
+
+/** A dragged project header adds its workspace when it has exactly one; true when released over the grid. */
+export function dropProjectIntoGridView(repoId: string, x: number, y: number): boolean {
+  const worktrees = selectWorktreesByRepo(useAppStore.getState())[repoId] ?? []
+  return commitGridViewSidebarDrop(x, y, worktrees.length === 1 ? [worktrees[0]!.id] : [])
 }
