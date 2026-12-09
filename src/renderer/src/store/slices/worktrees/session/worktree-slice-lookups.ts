@@ -1,3 +1,8 @@
+import { getRepoIdFromWorktreeId } from '../../../../../../shared/worktree/id'
+import {
+  getRepoExecutionHostId,
+  LOCAL_EXECUTION_HOST_ID
+} from '../../../../../../shared/execution-host/execution-host'
 import { captureWorkspaceTerminalNoticeRemoval } from '../../../terminals/retirement/terminal-notice-removal'
 import type { WorktreeSlice } from '../worktree-slice-contract'
 import type { WorktreeSliceGet, WorktreeSliceSet } from '../listing/worktree-slice-types'
@@ -138,6 +143,18 @@ export function createGetKnownWorktreeById(
   return (worktreeId, executionHostId) => findKnownWorktreeById(get(), worktreeId, executionHostId)
 }
 
+/** The host a grid cell runs on: the one it was added from, else its project's. */
+function cellHost(state: ReturnType<WorktreeSliceGet>, workspaceId: string): string {
+  const recorded = gridCellHost(workspaceId)
+  if (recorded) {
+    return recorded
+  }
+  const repo = state.repos.find(
+    (candidate) => candidate.id === getRepoIdFromWorktreeId(workspaceId)
+  )
+  return repo ? getRepoExecutionHostId(repo) : LOCAL_EXECUTION_HOST_ID
+}
+
 export function createPurgeWorktreeTerminalState(
   set: WorktreeSliceSet,
   get: WorktreeSliceGet
@@ -157,7 +174,7 @@ export function createPurgeWorktreeTerminalState(
           typeof target === 'string'
             ? target === workspaceId
             : target.id === workspaceId &&
-              (!target.hostId || (gridCellHost(workspaceId) ?? target.hostId) === target.hostId)
+              (!target.hostId || cellHost(get(), workspaceId) === target.hostId)
         )
     )
     const retireNotices = captureWorkspaceTerminalNoticeRemoval(
