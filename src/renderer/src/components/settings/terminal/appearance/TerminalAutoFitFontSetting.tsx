@@ -3,6 +3,7 @@ import { Switch } from '../../../ui/switch'
 import { NumberField, SettingsRow } from '../../form-controls/SettingsFormControls'
 import { SearchableSetting } from '../../section-layout/SearchableSetting'
 import { useTranslate } from '@/i18n/use-translate'
+import { getTerminalAutoFitSearchEntry } from './terminal-typography-search'
 import { DEFAULT_TERMINAL_AUTO_FIT } from '@/lib/pane-manager/terminal-fit/terminal-auto-fit-font'
 
 export function TerminalAutoFitFontSetting({
@@ -16,16 +17,14 @@ export function TerminalAutoFitFontSetting({
 }): React.JSX.Element {
   const t = useTranslate()
   const enabled = settings.terminalAutoFitFont !== false
-  const label = t('settings.terminal.autoFit.title', 'Shrink text in narrow panes')
-  const description = t(
-    'settings.terminal.autoFit.description',
-    'A pane narrower than the minimum columns uses a smaller font instead of wrapping, and returns to the font size above when it is wide enough again.'
-  )
+  const entry = getTerminalAutoFitSearchEntry()
+  const label = entry.title
+  const description = entry.description
   return (
     <SearchableSetting
       title={label}
       description={description}
-      keywords={['terminal', 'font', 'columns', 'narrow', 'fit', 'grid', 'split']}
+      keywords={entry.keywords}
       forceVisible={forceVisible}
     >
       <SettingsRow
