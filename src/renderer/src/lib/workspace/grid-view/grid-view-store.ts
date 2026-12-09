@@ -70,10 +70,11 @@ if (!isWebClient()) {
   void loadSavedGridView().then((saved) => {
     // A view built before the load answered wins over the saved one.
     if (saved && gridViewStore.getState() === CLOSED) {
-      gridViewStore.setState(saved)
+      gridViewStore.setState(saved, true)
     }
     hydrated = true
-    if (gridViewStore.getState() !== CLOSED || saved) {
+    // Only a view built before the load answered differs from the file; an unchanged one is not rewritten.
+    if (gridViewStore.getState() !== (saved ?? CLOSED)) {
       saveGridView(gridViewStore.getState())
     }
   })
