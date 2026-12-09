@@ -48,3 +48,53 @@ export function layoutGridView(columns: GridViewColumns): GridViewCellRect[] {
     }))
   )
 }
+
+export type GridViewDropSide = 'left' | 'right' | 'top' | 'bottom'
+
+/** Sides of a cell that can take a new workspace: left/right add a column, top/bottom a cell. */
+export function gridViewDropSides(columns: GridViewColumns, anchorId: string): GridViewDropSide[] {
+  const column = columns.find((cells) => cells.includes(anchorId))
+  if (!column) {
+    return []
+  }
+  return [
+    ...(columns.length < GRID_VIEW_MAX_COLUMNS ? (['left', 'right'] as const) : []),
+    ...(column.length < GRID_VIEW_MAX_CELLS_PER_COLUMN ? (['top', 'bottom'] as const) : [])
+  ]
+}
+
+/** Places a workspace beside the anchor cell, moving it if it is already in the view; null past the limits. */
+export function insertIntoGridView(
+  columns: GridViewColumns,
+  workspaceId: string,
+  anchorId: string,
+  side: GridViewDropSide
+): GridViewColumns | null {
+  if (workspaceId === anchorId) {
+    return null
+  }
+  const rest = columns
+    .map((column) => column.filter((id) => id !== workspaceId))
+    .filter((column) => column.length > 0)
+  if (!gridViewDropSides(rest, anchorId).includes(side)) {
+    return null
+  }
+  const columnIndex = rest.findIndex((column) => column.includes(anchorId))
+  if (side === 'left' || side === 'right') {
+    const at = side === 'left' ? columnIndex : columnIndex + 1
+    return [...rest.slice(0, at), [workspaceId], ...rest.slice(at)]
+  }
+  return rest.map((column, index) => {
+    if (index !== columnIndex) {
+      return column
+    }
+    const at = column.indexOf(anchorId) + (side === 'top' ? 0 : 1)
+    return [...column.slice(0, at), workspaceId, ...column.slice(at)]
+  })
+}
+
+/** Cell numbers row by row, left to right; a cell's row is set by its top edge. */
+export function numberGridViewCells(rects: readonly GridViewCellRect[]): Map<string, number> {
+  const ordered = [...rects].sort((a, b) => Math.round((a.top - b.top) * 1e6) || a.left - b.left)
+  return new Map(ordered.map((rect, index) => [rect.workspaceId, index + 1]))
+}

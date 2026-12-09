@@ -35,6 +35,10 @@ export function addWorkspaceToGridView(
   return true
 }
 
+export function setGridViewColumns(columns: GridViewColumns): void {
+  gridViewStore.setState({ columns })
+}
+
 export function closeGridView(): void {
   gridViewStore.setState({ columns: EMPTY })
 }

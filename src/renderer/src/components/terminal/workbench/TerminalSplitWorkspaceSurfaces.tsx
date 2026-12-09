@@ -6,9 +6,11 @@ import { selectParkedEquivalentMountTabIds } from '../workspace-mounting/startup
 import { hasPendingBackgroundMounts } from '../workspace-mounting/activation-deferred-tab-admission'
 import type { TerminalController } from './use-terminal-controller'
 import { GridViewCellChrome, gridViewCellBodyStyle } from './GridViewCellChrome'
-import { useShownGridColumns } from '@/lib/workspace/grid-view/grid-view-store'
+import { canUseGridView, useShownGridColumns } from '@/lib/workspace/grid-view/grid-view-store'
+import { GridViewDropLayer } from './GridViewDropLayer'
 import {
   layoutGridView,
+  numberGridViewCells,
   type GridViewCellRect,
   type GridViewColumns
 } from '@/lib/workspace/grid-view/grid-view-layout'
@@ -18,15 +20,22 @@ import { activateGridCell } from '@/lib/workspace/grid-view/grid-view-activation
 function useGridCells(
   columns: GridViewColumns | null,
   surfaceIds: ReadonlySet<string>
-): { rects: GridViewCellRect[]; bodyStyleById: Map<string, React.CSSProperties> } {
+): {
+  columns: GridViewColumns
+  rects: GridViewCellRect[]
+  bodyStyleById: Map<string, React.CSSProperties>
+  numberById: Map<string, number>
+} {
   return useMemo(() => {
     const visibleColumns = (columns ?? [])
       .map((column) => column.filter((id) => surfaceIds.has(id)))
       .filter((column) => column.length > 0)
     const rects = layoutGridView(visibleColumns)
     return {
+      columns: visibleColumns,
       rects,
-      bodyStyleById: new Map(rects.map((rect) => [rect.workspaceId, gridViewCellBodyStyle(rect)]))
+      bodyStyleById: new Map(rects.map((rect) => [rect.workspaceId, gridViewCellBodyStyle(rect)])),
+      numberById: numberGridViewCells(rects)
     }
   }, [columns, surfaceIds])
 }
@@ -131,9 +140,18 @@ export function TerminalSplitWorkspaceSurfaces({
           key={`grid-cell-${rect.workspaceId}`}
           rect={rect}
           path={workspaceSurfaces.find((surface) => surface.id === rect.workspaceId)?.path ?? ''}
+          number={cells.numberById.get(rect.workspaceId) ?? 0}
           isActive={rect.workspaceId === renderedActiveWorktreeId}
         />
       ))}
+      {chatsShown && renderedActiveWorktreeId && canUseGridView() ? (
+        <GridViewDropLayer
+          columns={cells.rects.length > 0 ? cells.columns : [[renderedActiveWorktreeId]]}
+          rects={
+            cells.rects.length > 0 ? cells.rects : layoutGridView([[renderedActiveWorktreeId]])
+          }
+        />
+      ) : null}
       <NativeChatSurfaceHost
         activeWorktreeId={activeChatWorktreeId}
         shownWorktreeIds={chatsShown ? shownWorktreeIds : null}

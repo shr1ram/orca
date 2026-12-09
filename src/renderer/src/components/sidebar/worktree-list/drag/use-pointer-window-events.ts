@@ -12,6 +12,11 @@ import {
   matchesDragPointerMove,
   trackIndependentPenContacts
 } from './drag-pointer-match'
+import {
+  commitGridViewSidebarDrop,
+  endGridViewSidebarDrag,
+  trackGridViewSidebarDrag
+} from '@/lib/workspace/grid-view/grid-view-sidebar-drag'
 
 const SIDEBAR_POINTER_DRAG_THRESHOLD_PX = 4
 
@@ -50,6 +55,7 @@ export function useWorktreePointerDragWindowEvents(args: {
       }
       event.preventDefault()
       event.stopPropagation()
+      trackGridViewSidebarDrag(event.clientX, event.clientY)
       scheduleWorktreePointerDragFrame(drag)
     }
 
@@ -66,6 +72,11 @@ export function useWorktreePointerDragWindowEvents(args: {
       }
       event.preventDefault()
       event.stopPropagation()
+      // A release over the grid view adds the workspace there instead of reordering the sidebar.
+      if (commitGridViewSidebarDrop(event.clientX, event.clientY, drag.draggedIds)) {
+        clearWorktreeDrag()
+        return
+      }
       commitWorktreePointerDrop({
         event,
         drag,
@@ -80,6 +91,7 @@ export function useWorktreePointerDragWindowEvents(args: {
       if (!drag || !matchesDragPointerEnd(drag, event)) {
         return
       }
+      endGridViewSidebarDrag()
       clearWorktreeDrag()
     }
 
@@ -89,6 +101,7 @@ export function useWorktreePointerDragWindowEvents(args: {
       }
       event.preventDefault()
       event.stopPropagation()
+      endGridViewSidebarDrag()
       clearWorktreeDrag()
     }
 
