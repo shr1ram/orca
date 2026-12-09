@@ -96,9 +96,19 @@ export function forwardGuestShortcutInput(
   ) {
     // Why: a page is its own process; replay the grid's chords into Orca, ahead of worktree history.
     event.preventDefault()
-    if (!input.isAutoRepeat) {
-      const { key, code, alt, meta, control, shift } = input
-      gridRenderer?.send('ui:browserPageTabShortcut', { key, code, alt, meta, control, shift })
+    if (!input.isAutoRepeat && gridRenderer) {
+      const { key, code, alt, meta, control, shift, doubleTapModifier } = input
+      // The page holds keyboard focus; Orca's window takes it back so the cell it activates can have it.
+      gridRenderer.focus()
+      gridRenderer.send('ui:browserPageTabShortcut', {
+        key,
+        code,
+        alt,
+        meta,
+        control,
+        shift,
+        doubleTapModifier
+      })
     }
     return true
   }

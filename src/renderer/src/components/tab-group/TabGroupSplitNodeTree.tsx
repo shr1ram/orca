@@ -1,6 +1,9 @@
 import { useContext } from 'react'
 import type { TabGroupLayoutNode } from '../../../../shared/workspace-layout/tab-groups/tab-types'
-import { GridViewCellContext } from '@/lib/workspace/grid-view/grid-view-cell-context'
+import {
+  GridViewCellContext,
+  useOwnsInputInCell
+} from '@/lib/workspace/grid-view/grid-view-cell-context'
 import { useAppStore } from '../../store/index'
 import TabGroupPanel from './TabGroupPanel'
 import {
@@ -50,6 +53,7 @@ function SplitNode({
   const setTabGroupSplitRatio = useAppStore((state) => state.setTabGroupSplitRatio)
   const recordFeatureInteraction = useAppStore((state) => state.recordFeatureInteraction)
   const inGridCell = useContext(GridViewCellContext)
+  const ownsInput = useOwnsInputInCell(worktreeId)
 
   if (node.type === 'leaf') {
     const edges = edgesByGroupId.get(node.groupId) ?? ALL_OUTER_EDGES
@@ -63,7 +67,7 @@ function SplitNode({
         worktreeId={worktreeId}
         isVisible={isWorktreeActive}
         // Retain hidden PTYs/layouts, but grant global terminal shortcuts only to the visible focused group.
-        isFocused={isWorktreeActive && node.groupId === focusedGroupId}
+        isFocused={isWorktreeActive && ownsInput && node.groupId === focusedGroupId}
         hasSplitGroups={hasSplitGroups}
         isTopEdge={edges.top}
         isShellTopStrip={edges.top && reserveAppChrome}
