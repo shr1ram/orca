@@ -30,8 +30,15 @@ function revealOptions(workspaceId: string): { executionHostId: ExecutionHostId 
   return executionHostId ? { executionHostId } : undefined
 }
 
+/** Already the active workspace, on the host the cell was added from (when it records one). */
+function isActiveOnCellHost(workspaceId: string): boolean {
+  const { activeWorktreeId, activeWorkspaceExecutionHostId } = useAppStore.getState()
+  const host = gridCellHost(workspaceId)
+  return activeWorktreeId === workspaceId && (!host || host === activeWorkspaceExecutionHostId)
+}
+
 function activate(workspaceId: string): void {
-  if (activeWorkspaceId() !== workspaceId) {
+  if (!isActiveOnCellHost(workspaceId)) {
     activateAndRevealWorkspace(workspaceId, revealOptions(workspaceId))
   }
 }
@@ -39,7 +46,7 @@ function activate(workspaceId: string): void {
 /** A press inside a grid cell makes its workspace the active one (keyboard, sidebar, shortcuts). */
 export function activateGridCell(workspaceId: string): void {
   const { activeWorktreeId, activeView } = useAppStore.getState()
-  if (activeView !== 'terminal' || activeWorktreeId === workspaceId) {
+  if (activeView !== 'terminal' || isActiveOnCellHost(workspaceId)) {
     return
   }
   if (getShownWorkspaceIds(gridViewStore.getState(), activeWorktreeId).includes(workspaceId)) {

@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { getExecutionHostIdFromWorktreeHostIdentity } from '../../../../../../shared/worktree/host-qualified-identity'
 import type { WorktreeDragRuntime } from './use-runtime'
 import type {
   WorktreeDropCommitContext,
@@ -68,7 +69,14 @@ export function useWorktreePointerDragWindowEvents(args: {
       event.preventDefault()
       event.stopPropagation()
       // A release over the grid view adds the workspace there instead of reordering the sidebar.
-      if (commitGridViewSidebarDrop(event.clientX, event.clientY, drag.draggedIds)) {
+      if (
+        commitGridViewSidebarDrop(
+          event.clientX,
+          event.clientY,
+          drag.draggedIds,
+          getExecutionHostIdFromWorktreeHostIdentity(drag.worktreeKey)
+        )
+      ) {
         clearWorktreeDrag()
         return
       }

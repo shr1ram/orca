@@ -1,4 +1,6 @@
 import { useMemo, useRef } from 'react'
+import { useStore } from 'zustand'
+import { gridViewStore } from '@/lib/workspace/grid-view/grid-view-core-store'
 import { MountedTerminalWorktrees } from '../workspace-mounting/split-group-mount'
 import { parseWorkspaceKey } from '../../../../../shared/workspace/identity/workspace-scope'
 import type { TerminalTab } from '../../../../../shared/workspace-layout/terminal-tab-types'
@@ -67,6 +69,7 @@ export function useTerminalWorkspaceFoundation() {
       : null
   // Without a resolved host, active workspace cannot affect projection; omit it to avoid rebuilding every surface on switches.
   const activeFolderSurfaceId = activeFolderSurfaceHostId ? renderedActiveWorktreeId : null
+  const gridCellHosts = useStore(gridViewStore, (state) => state.hostByWorkspaceId)
   const wslMovedSurfacesKey = useAppStore(selectWslMovedSurfacesKey)
   const unlistedActivePath = useAppStore(selectUnlistedActiveWorktreePath)
   // Null while a listed workspace is active, so ordinary switches keep the projection.
@@ -76,7 +79,8 @@ export function useTerminalWorkspaceFoundation() {
       worktreesById,
       folderWorkspaces,
       activeWorkspaceId: activeFolderSurfaceId,
-      activeWorkspaceResolvedHostId: activeFolderSurfaceHostId
+      activeWorkspaceResolvedHostId: activeFolderSurfaceHostId,
+      cellHosts: gridCellHosts
     })
     // WSL-moved chats and a hidden active worktree mount beside the catalog, which lists neither.
     const unlisted = parseWslMovedSurfacesKey(wslMovedSurfacesKey)
@@ -93,6 +97,7 @@ export function useTerminalWorkspaceFoundation() {
     folderWorkspaces,
     activeFolderSurfaceId,
     activeFolderSurfaceHostId,
+    gridCellHosts,
     wslMovedSurfacesKey,
     unlistedActiveId,
     unlistedActivePath

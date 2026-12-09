@@ -9,7 +9,7 @@ import {
   type GridViewDropSide
 } from './grid-view-layout'
 import { flushGridViewSave, setGridViewColumns } from './grid-view-store'
-import { gridViewStore, setGridCellHost } from './grid-view-core-store'
+import { gridCellHost, gridViewStore, setGridCellHost } from './grid-view-core-store'
 import {
   getRepoExecutionHostId,
   type ExecutionHostId
@@ -94,7 +94,9 @@ function insertBesideOrAdd(
 export function commitGridViewSidebarDrop(
   x: number,
   y: number,
-  workspaceIds: readonly string[]
+  workspaceIds: readonly string[],
+  /** The dragged row's own host, when its card names one. */
+  rowExecutionHostId?: ExecutionHostId
 ): boolean {
   const hit = resolveDrop?.(x, y) ?? null
   endGridViewSidebarDrag()
@@ -104,7 +106,9 @@ export function commitGridViewSidebarDrop(
   const [workspaceId] = workspaceIds
   const next = hit.target && workspaceId ? insertBesideOrAdd(hit.target, workspaceId) : null
   if (next && workspaceId) {
-    const executionHostId = workspaceRowHost(workspaceId)
+    // A cell already in the view keeps the host it was added from; a new one takes its row's.
+    const executionHostId =
+      gridCellHost(workspaceId) ?? rowExecutionHostId ?? workspaceRowHost(workspaceId)
     setGridViewColumns(next)
     setGridCellHost(workspaceId, executionHostId)
     flushGridViewSave()

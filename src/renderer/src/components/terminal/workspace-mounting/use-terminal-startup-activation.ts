@@ -11,7 +11,11 @@ import { isEmptyWorkspaceDefaultSurfacePending } from '@/lib/workspace/activatio
 import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../../../../shared/workspace-layout/layout-owner-switch'
 import { createInitialTerminalThroughLayoutOwner } from '@/store/terminals/tabs/creation/terminal-tab-create-through-layout-owner'
 import type { TerminalColdActivationController } from './terminal-cold-activation'
-import { getShownWorkspaceIds, gridViewStore } from '@/lib/workspace/grid-view/grid-view-core-store'
+import {
+  getShownWorkspaceIds,
+  gridCellHost,
+  gridViewStore
+} from '@/lib/workspace/grid-view/grid-view-core-store'
 
 /** Still the active workspace, or a grid cell beside it: what the gates may apply to. */
 function isStillShown(worktreeId: string): boolean {
@@ -49,9 +53,17 @@ export function useTerminalStartupActivation(controller: TerminalStartupControll
   const hostAuthoritySelectors = useMemo(
     () =>
       (targetsKey ? targetsKey.split('\n') : []).map(
-        (id) => [id, createWorkspaceTerminalHostAuthoritySelector(id)] as const
+        (id) =>
+          [
+            id,
+            // The active workspace uses its selection; a grid cell the host it was added from.
+            createWorkspaceTerminalHostAuthoritySelector(
+              id,
+              id === activeWorktreeId ? undefined : gridCellHost(id)
+            )
+          ] as const
       ),
-    [targetsKey]
+    [activeWorktreeId, targetsKey]
   )
   const hostAuthorityKey = useAppStore((state) =>
     hostAuthoritySelectors.map(([id, select]) => `${id}\u0000${select(state)}`).join('\n')
