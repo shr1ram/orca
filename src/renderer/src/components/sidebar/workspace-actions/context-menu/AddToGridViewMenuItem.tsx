@@ -5,7 +5,7 @@ import { activateAndRevealWorkspace } from '@/lib/workspace/activation/worktree-
 import { addToGridView } from '@/lib/workspace/grid-view/grid-view-layout'
 import {
   addWorkspaceToGridView,
-  canUseGridView,
+  useCanUseGridView,
   useGridViewColumns
 } from '@/lib/workspace/grid-view/grid-view-store'
 import { useAppStore } from '@/store'
@@ -21,7 +21,8 @@ export function AddToGridViewMenuItem({
   const t = useTranslate()
   const columns = useGridViewColumns()
   const activeWorktreeId = useAppStore((s) => s.activeWorktreeId)
-  if (!canUseGridView()) {
+  const available = useCanUseGridView()
+  if (!available) {
     return null
   }
   const inView = columns.some((column) => column.includes(worktreeId))

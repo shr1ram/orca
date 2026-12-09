@@ -33701,6 +33701,16 @@
       "focus": "Show alone",
       "remove": "Remove from view",
       "back": "Back to view"
+    },
+    "settings": {
+      "title": "Grid view",
+      "description": "Shows several projects side by side. Drag a project from the sidebar onto the workspace, or use Add to View on its menu.",
+      "copy": "Shows several projects side by side, each with its own tabs. Drag a project from the sidebar onto the workspace, or use Add to View on its menu. Desktop only; turning this off closes the view.",
+      "keywords": {
+        "grid": "grid",
+        "split": "side by side",
+        "projects": "projects"
+      }
     }
   }
 }

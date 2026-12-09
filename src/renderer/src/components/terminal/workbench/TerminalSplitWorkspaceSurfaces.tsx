@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import { useAnyBrowserGuestNeedsPaint } from '../../browser-pane/host-guest/retention/browser-guest-paint-retention'
 import { NativeChatSurfaceHost } from '../../native-chat/pane/routing/NativeChatSurfaceHost'
 import { WorktreeSplitSurface } from './TerminalWorktreeSplitSurface'
@@ -7,7 +7,9 @@ import { hasPendingBackgroundMounts } from '../workspace-mounting/activation-def
 import type { TerminalController } from './use-terminal-controller'
 import { GridViewCellChrome, gridViewCellBodyStyle } from './GridViewCellChrome'
 import {
-  canUseGridView,
+  closeGridView,
+  hasGridView,
+  useCanUseGridView,
   useGridViewState,
   useShownGridColumns
 } from '@/lib/workspace/grid-view/grid-view-store'
@@ -69,6 +71,13 @@ export function TerminalSplitWorkspaceSurfaces({
     workspaceSurfaces
   } = controller
   useGridViewShortcuts()
+  const gridViewAvailable = useCanUseGridView()
+  useEffect(() => {
+    // Turning the setting off ends the view (and forgets it).
+    if (!gridViewAvailable && hasGridView()) {
+      closeGridView()
+    }
+  }, [gridViewAvailable])
   const gridState = useGridViewState()
   const shownGridColumns = useShownGridColumns()
   // Focus mode (or any workspace opened outside the view): the active one alone, under a header with "Back to view".
@@ -164,7 +173,7 @@ export function TerminalSplitWorkspaceSurfaces({
           isActive={rect.workspaceId === renderedActiveWorktreeId}
         />
       ))}
-      {chatsShown && renderedActiveWorktreeId && canUseGridView() && !focusMode ? (
+      {chatsShown && renderedActiveWorktreeId && gridViewAvailable && !focusMode ? (
         <GridViewDropLayer
           columns={cells.rects.length > 0 ? cells.columns : [[renderedActiveWorktreeId]]}
           rects={

@@ -8,6 +8,7 @@ import {
   removeFromGridView,
   type GridViewColumns
 } from './grid-view-layout'
+import { readSavedGridView, saveGridView } from './grid-view-persistence'
 
 // Desktop window state only: never synced to paired clients.
 export type GridViewState = {
@@ -20,15 +21,30 @@ export type GridViewState = {
 
 const EMPTY: GridViewColumns = []
 const CLOSED: GridViewState = { columns: EMPTY, focused: false, returnWorkspaceId: null }
-export const gridViewStore = createStore<GridViewState>(() => CLOSED)
 
 function isWebClient(): boolean {
   return (globalThis as { __ORCA_WEB_CLIENT__?: boolean }).__ORCA_WEB_CLIENT__ === true
 }
 
-export function canUseGridView(): boolean {
-  return !isWebClient()
+function isGridViewSettingOn(): boolean {
+  return useAppStore.getState().settings?.experimentalGridView !== false
 }
+
+/** Desktop only, behind Settings → Experimental → Grid view. */
+export function canUseGridView(): boolean {
+  return !isWebClient() && isGridViewSettingOn()
+}
+
+export function useCanUseGridView(): boolean {
+  const settingOn = useAppStore((state) => state.settings?.experimentalGridView !== false)
+  return !isWebClient() && settingOn
+}
+
+// The view a restart left open comes back; cells whose workspace is gone are skipped when drawn.
+export const gridViewStore = createStore<GridViewState>(
+  () => (isWebClient() ? null : readSavedGridView()) ?? CLOSED
+)
+gridViewStore.subscribe((state) => saveGridView(state))
 
 function inGrid(columns: GridViewColumns, workspaceId: string | null): boolean {
   return workspaceId !== null && columns.some((column) => column.includes(workspaceId))
@@ -39,6 +55,9 @@ export function addWorkspaceToGridView(
   workspaceId: string,
   activeWorkspaceId: string | null
 ): boolean {
+  if (!canUseGridView()) {
+    return false
+  }
   let columns = gridViewStore.getState().columns
   if (columns.length === 0 && activeWorkspaceId && activeWorkspaceId !== workspaceId) {
     columns = [[activeWorkspaceId]]

@@ -89,6 +89,7 @@ export function applyTerminalColdActivation(controller: TerminalParkingFoundatio
     pairedRuntimeParkingEnvironmentIds,
     pendingStartupByTabId,
     renderedActiveWorktreeId,
+    shownWorktreeIds,
     startupTerminalTabHoldRef,
     startupWorktreeRefreshCompleted,
     tabsByWorktree,
@@ -212,6 +213,12 @@ export function applyTerminalColdActivation(controller: TerminalParkingFoundatio
       })
     }
     mountedWorktreeIdsRef.current.add(renderedActiveWorktreeId)
+    // Grid cells beside the active workspace (a view restored after restart) mount with it.
+    for (const id of shownWorktreeIds) {
+      if (workspaceSurfaceIdSet.has(id)) {
+        mountedWorktreeIdsRef.current.add(id)
+      }
+    }
   } else {
     lastActivationWorktreeIdRef.current = null
   }
