@@ -14,6 +14,8 @@ import {
   removeGridCell
 } from '@/lib/workspace/grid-view/grid-view-activation'
 import { cn } from '@/lib/class-names'
+import { parseWorkspaceKey } from '../../../../../shared/workspace/identity/workspace-scope'
+import { selectFolderWorkspaces } from '@/store/workspaces/catalog/workspace-record-fields'
 import { useGridCellHeaderDrag } from './use-grid-cell-header-drag'
 import { focusActiveGridCell } from './focus-active-grid-cell'
 
@@ -43,6 +45,24 @@ function useWorkspaceTitle(workspaceId: string, path: string): string {
   const repoName = useAppStore(
     (state) => state.repos.find((repo) => repo.id === worktree?.repoId)?.displayName
   )
+  // A folder workspace is named in its project's own rows: "Project · name".
+  const folderTitle = useAppStore((state) => {
+    const scope = parseWorkspaceKey(workspaceId)
+    if (scope?.type !== 'folder') {
+      return null
+    }
+    const folder = selectFolderWorkspaces(state)?.find(
+      (entry) => entry.id === scope.folderWorkspaceId
+    )
+    if (!folder) {
+      return null
+    }
+    const project = state.projectGroups?.find((group) => group.id === folder.projectGroupId)
+    return [project?.name, folder.name].filter(Boolean).join(' · ')
+  })
+  if (folderTitle) {
+    return folderTitle
+  }
   if (!worktree) {
     return path.split(/[\\/]/).findLast(Boolean) ?? path
   }
