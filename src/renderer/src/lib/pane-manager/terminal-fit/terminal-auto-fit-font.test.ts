@@ -78,4 +78,24 @@ describe('terminal auto-fit font size', () => {
     terminal.setUserSize(10)
     expect(terminal.fits(450, 2)).toEqual([10, 10])
   })
+
+  it('follows changed limits at the same width and shrinks to the largest size that fits', () => {
+    try {
+      // Codex re-review: fitted to 80 columns at 540 px (11 px), then a target of 70 allows 12 px again.
+      const lowered = fakePane(CELLS, 12)
+      expect(lowered.fits(540, 1)).toEqual([11])
+      setTerminalAutoFitConfig({ enabled: true, minColumns: 70, minFontSize: 9 })
+      expect(lowered.fits(540, 2)).toEqual([12, 12])
+      setTerminalAutoFitConfig({ enabled: true, minColumns: 80, minFontSize: 9 })
+      // 12, 11 and 10 px cells of 8, 6 and 6 px: 11 px is the largest that fits, not the guessed 10.
+      expect(fakePane({ 9: 5, 10: 6, 11: 6, 12: 8 }, 12).fits(540, 2)).toEqual([11, 11])
+      // A minimum raised above the size in use lifts it, even short of columns.
+      const raised = fakePane(CELLS, 14)
+      expect(raised.fits(450, 1)).toEqual([9])
+      setTerminalAutoFitConfig({ enabled: true, minColumns: 80, minFontSize: 11 })
+      expect(raised.fits(450, 2)).toEqual([11, 11])
+    } finally {
+      setTerminalAutoFitConfig({ enabled: true, minColumns: 80, minFontSize: 9 })
+    }
+  })
 })
