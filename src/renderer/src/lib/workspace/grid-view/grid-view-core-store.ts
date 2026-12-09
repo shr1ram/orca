@@ -25,6 +25,11 @@ export const CLOSED: GridViewState = {
 
 export const gridViewStore = createStore<GridViewState>(() => CLOSED)
 
+/** Turns true once the saved grid has loaded (or there was none), so cleanup sees the real layout. */
+export const gridViewHydrationStore = createStore<{ hydrated: boolean }>(() => ({
+  hydrated: false
+}))
+
 export function inGrid(columns: GridViewColumns, workspaceId: string | null): boolean {
   return workspaceId !== null && columns.some((column) => column.includes(workspaceId))
 }
