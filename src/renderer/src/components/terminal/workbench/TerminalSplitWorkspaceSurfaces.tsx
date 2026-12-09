@@ -6,8 +6,13 @@ import { selectParkedEquivalentMountTabIds } from '../workspace-mounting/startup
 import { hasPendingBackgroundMounts } from '../workspace-mounting/activation-deferred-tab-admission'
 import type { TerminalController } from './use-terminal-controller'
 import { GridViewCellChrome, gridViewCellBodyStyle } from './GridViewCellChrome'
-import { canUseGridView, useShownGridColumns } from '@/lib/workspace/grid-view/grid-view-store'
+import {
+  canUseGridView,
+  useGridViewState,
+  useShownGridColumns
+} from '@/lib/workspace/grid-view/grid-view-store'
 import { GridViewDropLayer } from './GridViewDropLayer'
+import { useGridViewShortcuts } from './use-grid-view-shortcuts'
 import {
   layoutGridView,
   numberGridViewCells,
@@ -24,7 +29,6 @@ function useGridCells(
   columns: GridViewColumns
   rects: GridViewCellRect[]
   bodyStyleById: Map<string, React.CSSProperties>
-  numberById: Map<string, number>
 } {
   return useMemo(() => {
     const visibleColumns = (columns ?? [])
@@ -34,8 +38,7 @@ function useGridCells(
     return {
       columns: visibleColumns,
       rects,
-      bodyStyleById: new Map(rects.map((rect) => [rect.workspaceId, gridViewCellBodyStyle(rect)])),
-      numberById: numberGridViewCells(rects)
+      bodyStyleById: new Map(rects.map((rect) => [rect.workspaceId, gridViewCellBodyStyle(rect)]))
     }
   }, [columns, surfaceIds])
 }
@@ -65,10 +68,26 @@ export function TerminalSplitWorkspaceSurfaces({
     workspaceSurfaceIdSet,
     workspaceSurfaces
   } = controller
+  useGridViewShortcuts()
+  const gridState = useGridViewState()
   const shownGridColumns = useShownGridColumns()
+  // Focus mode (or any workspace opened outside the view): the active one alone, under a header with "Back to view".
+  const focusMode =
+    activeView === 'terminal' &&
+    !shownGridColumns &&
+    gridState.columns.length > 0 &&
+    renderedActiveWorktreeId !== null
+  const focusColumns = useMemo(
+    () => (focusMode && renderedActiveWorktreeId ? [[renderedActiveWorktreeId]] : null),
+    [focusMode, renderedActiveWorktreeId]
+  )
   const cells = useGridCells(
-    activeView === 'terminal' ? shownGridColumns : null,
+    activeView === 'terminal' ? (shownGridColumns ?? focusColumns) : null,
     workspaceSurfaceIdSet
+  )
+  const cellNumbers = useMemo(
+    () => numberGridViewCells(layoutGridView(gridState.columns)),
+    [gridState.columns]
   )
   // Every browser guest has this and TerminalSurface as ancestors; both must allow compositing for remote control to receive frames.
   const retainBrowserGuestPaint = useAnyBrowserGuestNeedsPaint(!effectiveActiveLayout)
@@ -140,11 +159,12 @@ export function TerminalSplitWorkspaceSurfaces({
           key={`grid-cell-${rect.workspaceId}`}
           rect={rect}
           path={workspaceSurfaces.find((surface) => surface.id === rect.workspaceId)?.path ?? ''}
-          number={cells.numberById.get(rect.workspaceId) ?? 0}
+          number={cellNumbers.get(rect.workspaceId) ?? null}
+          mode={focusMode ? 'focus' : 'grid'}
           isActive={rect.workspaceId === renderedActiveWorktreeId}
         />
       ))}
-      {chatsShown && renderedActiveWorktreeId && canUseGridView() ? (
+      {chatsShown && renderedActiveWorktreeId && canUseGridView() && !focusMode ? (
         <GridViewDropLayer
           columns={cells.rects.length > 0 ? cells.columns : [[renderedActiveWorktreeId]]}
           rects={

@@ -35,6 +35,12 @@ export function addToGridView(
   return columns.map((column, i) => (i === index ? [...column, workspaceId] : column))
 }
 
+export function removeFromGridView(columns: GridViewColumns, workspaceId: string): GridViewColumns {
+  return columns
+    .map((column) => column.filter((id) => id !== workspaceId))
+    .filter((column) => column.length > 0)
+}
+
 /** Equal-width columns; equal-height cells within each column. */
 export function layoutGridView(columns: GridViewColumns): GridViewCellRect[] {
   const width = 1 / columns.length

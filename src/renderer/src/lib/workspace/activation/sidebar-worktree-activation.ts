@@ -4,6 +4,7 @@ import {
 } from '@/lib/workspace/activation/worktree-activation'
 import { parseWorkspaceKey } from '../../../../../shared/workspace/identity/workspace-scope'
 import { toast } from 'sonner'
+import { focusGridViewForSidebarOpen } from '@/lib/workspace/grid-view/grid-view-activation'
 import { translate } from '@/i18n/i18n'
 import type { ExecutionHostId } from '../../../../../shared/execution-host/execution-host'
 import type { EphemeralVmWorkspaceLifecycleResult } from '../../../../../shared/remote-runtime/ephemeral-vm-store/ephemeral-vm-runtimes'
@@ -26,6 +27,8 @@ export async function activateWorktreeFromSidebar(
   executionHostId?: ExecutionHostId,
   options?: { revealInSidebar?: boolean }
 ): Promise<void> {
+  // With a grid view open, a sidebar click shows that workspace alone (focus mode).
+  focusGridViewForSidebarOpen()
   const workspaceScope = parseWorkspaceKey(worktreeId)
   if (workspaceScope?.type === 'folder') {
     activateAndRevealFolderWorkspace(workspaceScope.folderWorkspaceId, {
