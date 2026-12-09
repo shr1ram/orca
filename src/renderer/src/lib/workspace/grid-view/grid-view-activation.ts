@@ -1,8 +1,6 @@
 import { useAppStore } from '@/store'
-import {
-  activateAndRevealWorkspace,
-  activateAndRevealWorkspaceWithOutcome
-} from '@/lib/workspace/activation/worktree-activation'
+import { activateAndRevealWorkspaceWithOutcome } from '@/lib/workspace/activation/worktree-activation'
+import { resumeEphemeralVmWorkspace } from '@/lib/workspace/activation/sidebar-worktree-activation'
 import {
   gridViewNeighbour,
   gridViewWorkspaceIds,
@@ -37,9 +35,18 @@ function isActiveOnCellHost(workspaceId: string): boolean {
   return activeWorktreeId === workspaceId && (!host || host === activeWorkspaceExecutionHostId)
 }
 
+/** Opens a cell's workspace and, as the sidebar does, wakes it when it is a suspended VM; false when refused. */
+function openCell(workspaceId: string): boolean {
+  if ('refused' in activateAndRevealWorkspaceWithOutcome(workspaceId, revealOptions(workspaceId))) {
+    return false
+  }
+  void resumeEphemeralVmWorkspace(workspaceId)
+  return true
+}
+
 function activate(workspaceId: string): void {
   if (!isActiveOnCellHost(workspaceId)) {
-    activateAndRevealWorkspace(workspaceId, revealOptions(workspaceId))
+    openCell(workspaceId)
   }
 }
 
@@ -50,7 +57,7 @@ export function activateGridCell(workspaceId: string): void {
     return
   }
   if (getShownWorkspaceIds(gridViewStore.getState(), activeWorktreeId).includes(workspaceId)) {
-    activateAndRevealWorkspace(workspaceId, revealOptions(workspaceId))
+    openCell(workspaceId)
   }
 }
 
@@ -110,9 +117,7 @@ export function backToGridView(): void {
   ]
   // A refused cell (path blocked, host offline) stays in the view; only the next one is tried.
   for (const workspaceId of candidates) {
-    if (
-      !('refused' in activateAndRevealWorkspaceWithOutcome(workspaceId, revealOptions(workspaceId)))
-    ) {
+    if (openCell(workspaceId)) {
       return
     }
   }
@@ -175,6 +180,6 @@ export function activateNeighbourOfEmptiedCell(workspaceId: string): boolean {
   if (!next) {
     return false
   }
-  activateAndRevealWorkspace(next, revealOptions(next))
+  openCell(next)
   return true
 }
