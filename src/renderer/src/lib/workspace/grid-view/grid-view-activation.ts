@@ -157,3 +157,24 @@ export function toggleRightSidebarFromGrid(actions: {
     actions.toggleRightSidebar()
   }
 }
+
+/**
+ * The active cell's last tab closed: activate its nearest neighbour so the grid stays on screen (the
+ * emptied cell stays, empty). False when the workspace is not a cell of the grid on screen.
+ */
+export function activateNeighbourOfEmptiedCell(workspaceId: string): boolean {
+  const { activeView } = useAppStore.getState()
+  const columns = shownGridColumns(gridViewStore.getState(), workspaceId)
+  if (activeView !== 'terminal' || !columns) {
+    return false
+  }
+  const next =
+    (['down', 'up', 'right', 'left'] as const)
+      .map((direction) => gridViewNeighbour(columns, workspaceId, direction))
+      .find((id) => id !== null) ?? null
+  if (!next) {
+    return false
+  }
+  activateAndRevealWorkspace(next, revealOptions(next))
+  return true
+}
