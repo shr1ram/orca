@@ -124,6 +124,10 @@ export type GlobalSettingsBase = AntigravityChatAuthSettings &
     pausedAccounts?: PausedAccounts
     /** Why: a Claude rate-limit reset spends a saved reset grant on the live account; applies only when one kind fits. */
     skipClaudeRateLimitResetConfirm: boolean
+    /** Shrink a narrow terminal pane's font until it shows terminalAutoFitMinColumns, down to terminalAutoFitMinFontSize. */
+    terminalAutoFitFont?: boolean
+    terminalAutoFitMinColumns?: number
+    terminalAutoFitMinFontSize?: number
     /** Experimental desktop grid view: several workspaces on screen at once. */
     experimentalGridView?: boolean
   }
