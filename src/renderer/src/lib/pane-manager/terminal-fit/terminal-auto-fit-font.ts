@@ -1,5 +1,7 @@
+import { createColumnPredictor, type PredictableTerminal } from './terminal-font-columns-prediction'
+
 /** The parts of an xterm and its managed pane auto-fit reads and writes. */
-type AutoFitTerminal = { options: { fontSize?: number } }
+type AutoFitTerminal = PredictableTerminal
 type AutoFitPane = {
   terminal: AutoFitTerminal
   container?: { clientWidth: number } | null
@@ -137,7 +139,17 @@ export function applyTerminalAutoFitFont(pane: AutoFitPane): boolean {
   const width = pane.container?.clientWidth ?? 0
   const growKey = `${width}:${config.minColumns}:${config.minFontSize}`
   const mayGrow = width > 0 && growKey !== state.grewAt
+  const currentCols = proposedCols(pane)
+  // Candidates are computed from font metrics; the live font changes once, to the size chosen. Only
+  // when that computation can't reproduce the current size exactly is the terminal itself probed.
+  const predict = currentCols === null ? null : createColumnPredictor(terminal, currentCols)
   const colsAt = (size: number): number | null => {
+    if (size === current) {
+      return currentCols
+    }
+    if (predict) {
+      return predict(size)
+    }
     if (terminal.options.fontSize !== size) {
       terminal.options.fontSize = size
     }
