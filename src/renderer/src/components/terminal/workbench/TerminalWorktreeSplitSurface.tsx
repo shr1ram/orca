@@ -10,6 +10,7 @@ import {
   shouldMountRetainedBrowserOverlay
 } from '../../browser-pane/host-guest/retention/browser-worktree-surface-paintability'
 import TabGroupSplitLayout from '../../tab-group/TabGroupSplitLayout'
+import { GridViewCellContext } from '@/lib/workspace/grid-view/grid-view-cell-context'
 import { useReleasedLayoutInputs } from './released-layout-inputs'
 import { layoutHoldsOnlyOverlayViews } from './released-layout-eligibility'
 import { useIsQuickCommandEditorOpen } from '../../tab-bar/quick-commands/quick-command-editor-presence'
@@ -91,12 +92,14 @@ export const WorktreeSplitSurface = React.memo(function WorktreeSplitSurface({
       data-workspace-surface-id={worktreeId}
     >
       {surfaceReleased ? null : (
-        <TabGroupSplitLayout
-          layout={layout}
-          worktreeId={worktreeId}
-          focusedGroupId={focusedGroupId}
-          isWorktreeActive={isVisible}
-        />
+        <GridViewCellContext.Provider value={cellStyle !== undefined}>
+          <TabGroupSplitLayout
+            layout={layout}
+            worktreeId={worktreeId}
+            focusedGroupId={focusedGroupId}
+            isWorktreeActive={isVisible}
+          />
+        </GridViewCellContext.Provider>
       )}
       <WorkspacePaneOverlayLayers
         worktreeId={worktreeId}

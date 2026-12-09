@@ -1,4 +1,6 @@
+import { useContext } from 'react'
 import type { TabGroupLayoutNode } from '../../../../shared/workspace-layout/tab-groups/tab-types'
+import { GridViewCellContext } from '@/lib/workspace/grid-view/grid-view-cell-context'
 import { useAppStore } from '../../store/index'
 import TabGroupPanel from './TabGroupPanel'
 import {
@@ -47,12 +49,14 @@ function SplitNode({
 }): React.JSX.Element {
   const setTabGroupSplitRatio = useAppStore((state) => state.setTabGroupSplitRatio)
   const recordFeatureInteraction = useAppStore((state) => state.recordFeatureInteraction)
+  const inGridCell = useContext(GridViewCellContext)
 
   if (node.type === 'leaf') {
     const edges = edgesByGroupId.get(node.groupId) ?? ALL_OUTER_EDGES
-    // A host drawing its own window chrome sits away from the app's sidebars; a teammate's workspace reserves in its viewing row.
+    // A host drawing its own window chrome sits away from the app's sidebars; a teammate's workspace reserves in its
+    // viewing row, and a grid cell in its header.
     const reserveAppChrome =
-      reservedTopRightWidth === undefined && !isPersonWorkspaceKey(worktreeId)
+      reservedTopRightWidth === undefined && !isPersonWorkspaceKey(worktreeId) && !inGridCell
     return (
       <TabGroupPanel
         groupId={node.groupId}

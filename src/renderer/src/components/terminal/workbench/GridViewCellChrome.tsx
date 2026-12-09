@@ -18,6 +18,11 @@ import { useGridCellHeaderDrag } from './use-grid-cell-header-drag'
 
 export const GRID_VIEW_CELL_HEADER_PX = 28
 
+// Top-row headers are the window's title-bar row, as tall as the app header so the floating left controls fit.
+function headerHeight(rect: GridViewCellRect): string {
+  return rect.top === 0 ? 'var(--app-header-height)' : `${GRID_VIEW_CELL_HEADER_PX}px`
+}
+
 function percent(fraction: number): string {
   return `${fraction * 100}%`
 }
@@ -27,8 +32,8 @@ export function gridViewCellBodyStyle(rect: GridViewCellRect): React.CSSProperti
   return {
     left: percent(rect.left),
     width: percent(rect.width),
-    top: `calc(${percent(rect.top)} + ${GRID_VIEW_CELL_HEADER_PX}px)`,
-    height: `calc(${percent(rect.height)} - ${GRID_VIEW_CELL_HEADER_PX}px)`
+    top: `calc(${percent(rect.top)} + ${headerHeight(rect)})`,
+    height: `calc(${percent(rect.height)} - ${headerHeight(rect)})`
   }
 }
 
@@ -65,6 +70,11 @@ export function GridViewCellChrome({
   const startHeaderDrag = useGridCellHeaderDrag(rect.workspaceId)
   const highlighted = inGrid && isActive
   const backShortcut = useOptionalShortcutLabel('gridView.toggleFocus')
+  const sidebarOpen = useAppStore((state) => state.sidebarOpen)
+  const rightSidebarOpen = useAppStore((state) => state.rightSidebarOpen)
+  const titleBarRow = rect.top === 0
+  const atLeftEdge = rect.left === 0
+  const atRightEdge = Math.abs(rect.left + rect.width - 1) < 1e-6
   const box: React.CSSProperties = {
     left: percent(rect.left),
     width: percent(rect.width),
@@ -81,7 +91,7 @@ export function GridViewCellChrome({
             ? 'bg-accent font-medium text-foreground'
             : 'bg-background text-muted-foreground'
         )}
-        style={{ ...box, height: GRID_VIEW_CELL_HEADER_PX }}
+        style={{ ...box, height: headerHeight(rect) }}
         data-grid-view-cell-header={rect.workspaceId}
         data-current={highlighted ? 'true' : undefined}
         onPointerDown={(event) => {
@@ -92,6 +102,11 @@ export function GridViewCellChrome({
         }}
         onDoubleClick={inGrid ? () => focusGridCell(rect.workspaceId) : undefined}
       >
+        {/* Same spacer the top tab strip keeps, so the floating sidebar header (traffic lights, toggle,
+            back/forward) sits beside the header, not over it. */}
+        {titleBarRow && atLeftEdge && !sidebarOpen ? (
+          <div className="-ml-2 w-(--collapsed-sidebar-header-width) shrink-0 self-stretch" />
+        ) : null}
         {number !== null ? (
           <button
             type="button"
@@ -108,7 +123,11 @@ export function GridViewCellChrome({
             {number}
           </button>
         ) : null}
-        <span className="min-w-0 flex-1 truncate">{title}</span>
+        <span className="min-w-0 truncate">{title}</span>
+        {/* The title moves the cell; the empty rest of a top-row header drags the window, like the title bar. */}
+        <div
+          className={cn('min-w-0 flex-1 self-stretch', titleBarRow && '[-webkit-app-region:drag]')}
+        />
         {inGrid ? (
           <Button
             variant="ghost"
@@ -132,6 +151,10 @@ export function GridViewCellChrome({
             {t('gridView.cell.back', 'Back to view')}
           </Button>
         )}
+        {/* Clear of the floating right-sidebar toggle and window controls, as the top tab strip is. */}
+        {titleBarRow && atRightEdge && !rightSidebarOpen ? (
+          <div className="w-[calc(32px+var(--window-controls-width,0px))] shrink-0 self-stretch" />
+        ) : null}
       </div>
       {highlighted ? (
         // Above retained panes (z-10) so the selection halo isn't covered by cell content.
