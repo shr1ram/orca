@@ -13,9 +13,11 @@ import {
   getShownWorkspaceIds,
   gridViewStore,
   inGrid,
+  keepHosts,
   shownGridColumns,
   type GridViewState
 } from './grid-view-core-store'
+import type { ExecutionHostId } from '../../../../../shared/execution-host/execution-host'
 
 export { getShownWorkspaceIds, gridViewStore, shownGridColumns, type GridViewState }
 import type { GridViewScreen } from '../../../../../shared/keybindings/grid-view-shortcuts'
@@ -80,35 +82,58 @@ if (!isWebClient()) {
 /** Starts the view with the active workspace beside the added one; false when the view is full. */
 export function addWorkspaceToGridView(
   workspaceId: string,
-  activeWorkspaceId: string | null
+  activeWorkspaceId: string | null,
+  executionHostId?: ExecutionHostId
 ): boolean {
   if (!canUseGridView()) {
     return false
   }
-  let columns = gridViewStore.getState().columns
+  const state = gridViewStore.getState()
+  let columns = state.columns
+  const hosts: Record<string, ExecutionHostId> = { ...state.hostByWorkspaceId }
   if (columns.length === 0 && activeWorkspaceId && activeWorkspaceId !== workspaceId) {
     columns = [[activeWorkspaceId]]
+    const activeHost = useAppStore.getState().activeWorkspaceExecutionHostId
+    if (activeHost) {
+      hosts[activeWorkspaceId] = activeHost
+    }
   }
   const next = addToGridView(columns, workspaceId)
   if (!next) {
     return false
   }
-  setGridViewColumns(next)
+  if (executionHostId) {
+    hosts[workspaceId] = executionHostId
+  }
+  gridViewStore.setState({
+    columns: next,
+    focused: false,
+    hostByWorkspaceId: keepHosts(hosts, next)
+  })
   return true
 }
 
 export function setGridViewColumns(columns: GridViewColumns): void {
-  gridViewStore.setState({ columns, focused: false })
+  const { hostByWorkspaceId } = gridViewStore.getState()
+  gridViewStore.setState({
+    columns,
+    focused: false,
+    hostByWorkspaceId: keepHosts(hostByWorkspaceId, columns)
+  })
 }
 
 /** Removes a cell; a view left with one cell ends, since one cell is just the normal layout. */
 export function removeWorkspaceFromGridView(workspaceId: string): void {
-  const columns = removeFromGridView(gridViewStore.getState().columns, workspaceId)
+  const state = gridViewStore.getState()
+  const columns = removeFromGridView(state.columns, workspaceId)
   if (gridViewWorkspaceIds(columns).length < 2) {
     closeGridView()
     return
   }
-  gridViewStore.setState({ columns })
+  gridViewStore.setState({
+    columns,
+    hostByWorkspaceId: keepHosts(state.hostByWorkspaceId, columns)
+  })
 }
 
 export function closeGridView(): void {

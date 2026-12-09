@@ -9,13 +9,17 @@ import {
   useGridViewColumns
 } from '@/lib/workspace/grid-view/grid-view-store'
 import { useAppStore } from '@/store'
+import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 
 /** Adds the workspace to the grid view and makes it active, which also mounts its surface. */
 export function AddToGridViewMenuItem({
   worktreeId,
+  executionHostId,
   disabled
 }: {
   worktreeId: string
+  /** The host of the row it was opened from, so a host twin opens the chosen copy. */
+  executionHostId?: ExecutionHostId
   disabled: boolean
 }): React.JSX.Element | null {
   const t = useTranslate()
@@ -30,8 +34,8 @@ export function AddToGridViewMenuItem({
   return (
     <DropdownMenuItem
       onSelect={() => {
-        if (addWorkspaceToGridView(worktreeId, activeWorktreeId)) {
-          activateAndRevealWorkspace(worktreeId)
+        if (addWorkspaceToGridView(worktreeId, activeWorktreeId, executionHostId)) {
+          activateAndRevealWorkspace(worktreeId, executionHostId ? { executionHostId } : undefined)
         }
       }}
       disabled={disabled || inView || full}

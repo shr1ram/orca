@@ -6,7 +6,8 @@ describe('grid view persistence', () => {
     const snapshot = {
       columns: [['a', 'b'], ['c']],
       focused: true,
-      returnWorkspaceId: 'b'
+      returnWorkspaceId: 'b',
+      hostByWorkspaceId: { c: 'ssh:box' as const }
     }
     expect(parseGridView(serializeGridView(snapshot))).toEqual(snapshot)
   })
@@ -15,12 +16,14 @@ describe('grid view persistence', () => {
     const raw = JSON.stringify({
       columns: [['a', 'a', 'b', 'c', 'd'], [], [7, 'e'], ['f'], ['g'], ['h'], 'x'],
       focused: 'yes',
-      returnWorkspaceId: 'gone'
+      returnWorkspaceId: 'gone',
+      hostByWorkspaceId: { a: 'ssh:box', gone: 'ssh:box', b: 7 }
     })
     expect(parseGridView(raw)).toEqual({
       columns: [['a', 'b', 'c'], ['e'], ['f'], ['g']],
       focused: false,
-      returnWorkspaceId: null
+      returnWorkspaceId: null,
+      hostByWorkspaceId: { a: 'ssh:box' }
     })
   })
 
