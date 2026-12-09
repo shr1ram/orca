@@ -109,10 +109,17 @@ export function commitGridViewSidebarDrop(
     // A cell already in the view keeps the host it was added from; a new one takes its row's.
     const executionHostId =
       gridCellHost(workspaceId) ?? rowExecutionHostId ?? workspaceRowHost(workspaceId)
+    const before = gridViewStore.getState()
     setGridViewColumns(next)
     setGridCellHost(workspaceId, executionHostId)
+    // A refused open (blocked path, missing workspace) leaves the grid as it was.
+    if (
+      !activateAndRevealWorkspace(workspaceId, executionHostId ? { executionHostId } : undefined)
+    ) {
+      gridViewStore.setState(before, true)
+      return true
+    }
     flushGridViewSave()
-    activateAndRevealWorkspace(workspaceId, executionHostId ? { executionHostId } : undefined)
     void resumeEphemeralVmWorkspace(workspaceId)
   }
   return true

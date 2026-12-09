@@ -6,6 +6,7 @@ import { resumeEphemeralVmWorkspace } from '@/lib/workspace/activation/sidebar-w
 import { addToGridView } from '@/lib/workspace/grid-view/grid-view-layout'
 import {
   addWorkspaceToGridView,
+  gridViewStore,
   useCanUseGridView,
   useGridViewColumns
 } from '@/lib/workspace/grid-view/grid-view-store'
@@ -35,11 +36,19 @@ export function AddToGridViewMenuItem({
   return (
     <DropdownMenuItem
       onSelect={() => {
-        if (addWorkspaceToGridView(worktreeId, activeWorktreeId, executionHostId)) {
-          activateAndRevealWorkspace(worktreeId, executionHostId ? { executionHostId } : undefined)
-          // A suspended VM workspace wakes as it would when opened from the sidebar.
-          void resumeEphemeralVmWorkspace(worktreeId)
+        const before = gridViewStore.getState()
+        if (!addWorkspaceToGridView(worktreeId, activeWorktreeId, executionHostId)) {
+          return
         }
+        // A refused open (blocked path, missing workspace) leaves the grid as it was.
+        if (
+          !activateAndRevealWorkspace(worktreeId, executionHostId ? { executionHostId } : undefined)
+        ) {
+          gridViewStore.setState(before, true)
+          return
+        }
+        // A suspended VM workspace wakes as it would when opened from the sidebar.
+        void resumeEphemeralVmWorkspace(worktreeId)
       }}
       disabled={disabled || inView || full}
     >
