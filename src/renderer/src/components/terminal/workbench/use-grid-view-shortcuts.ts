@@ -29,7 +29,13 @@ export function useGridViewShortcuts(): void {
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.defaultPrevented || event.isComposing) {
+      if (
+        event.defaultPrevented ||
+        event.isComposing ||
+        event.key === 'Process' ||
+        (event.target instanceof Element &&
+          event.target.closest('[data-shortcut-recorder-active]') !== null)
+      ) {
         return
       }
       const { keybindings, settings, activeWorktreeId, activeView } = useAppStore.getState()

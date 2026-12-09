@@ -79,7 +79,7 @@ if (!isWebClient()) {
   })
 }
 
-/** Starts the view with the active workspace beside the added one; false when the view is full. */
+/** Starts the view with the active workspace beside the added one; false when the view is full, true to open it. */
 export function addWorkspaceToGridView(
   workspaceId: string,
   activeWorkspaceId: string | null,
@@ -101,6 +101,10 @@ export function addWorkspaceToGridView(
   const next = addToGridView(columns, workspaceId)
   if (!next) {
     return false
+  }
+  // A view of one cell is just the normal layout (and is not restored): open the workspace alone.
+  if (gridViewWorkspaceIds(next).length < 2) {
+    return true
   }
   if (executionHostId) {
     hosts[workspaceId] = executionHostId
@@ -195,10 +199,11 @@ export function gridViewScreen(
   activeWorkspaceId: string | null,
   activeView: string
 ): GridViewScreen {
-  if (state.columns.length === 0) {
+  // Off outside the workbench (Settings, tasks): those chords belong to that page, its shortcut recorder too.
+  if (state.columns.length === 0 || activeView !== 'terminal') {
     return 'none'
   }
-  return activeView === 'terminal' && shownGridColumns(state, activeWorkspaceId) ? 'grid' : 'focus'
+  return shownGridColumns(state, activeWorkspaceId) ? 'grid' : 'focus'
 }
 
 export function useGridViewScreen(): GridViewScreen {
