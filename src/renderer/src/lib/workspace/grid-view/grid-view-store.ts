@@ -8,7 +8,7 @@ import {
   removeFromGridView,
   type GridViewColumns
 } from './grid-view-layout'
-import { readSavedGridView, saveGridView } from './grid-view-persistence'
+import { loadSavedGridView, saveGridView } from './grid-view-persistence'
 
 // Desktop window state only: never synced to paired clients.
 export type GridViewState = {
@@ -41,10 +41,37 @@ export function useCanUseGridView(): boolean {
 }
 
 // The view a restart left open comes back; cells whose workspace is gone are skipped when drawn.
-export const gridViewStore = createStore<GridViewState>(
-  () => (isWebClient() ? null : readSavedGridView()) ?? CLOSED
-)
-gridViewStore.subscribe((state) => saveGridView(state))
+export const gridViewStore = createStore<GridViewState>(() => CLOSED)
+
+// The view a restart (or crash) left open comes back from the main-process file; cells whose
+// workspace is gone are skipped when drawn. Nothing is saved until that load settles.
+const SAVE_DEBOUNCE_MS = 100
+let hydrated = false
+let saveTimer: ReturnType<typeof setTimeout> | null = null
+gridViewStore.subscribe(() => {
+  if (!hydrated) {
+    return
+  }
+  if (saveTimer) {
+    clearTimeout(saveTimer)
+  }
+  saveTimer = setTimeout(() => {
+    saveTimer = null
+    saveGridView(gridViewStore.getState())
+  }, SAVE_DEBOUNCE_MS)
+})
+if (!isWebClient()) {
+  void loadSavedGridView().then((saved) => {
+    // A view built before the load answered wins over the saved one.
+    if (saved && gridViewStore.getState() === CLOSED) {
+      gridViewStore.setState(saved)
+    }
+    hydrated = true
+    if (gridViewStore.getState() !== CLOSED || saved) {
+      saveGridView(gridViewStore.getState())
+    }
+  })
+}
 
 function inGrid(columns: GridViewColumns, workspaceId: string | null): boolean {
   return workspaceId !== null && columns.some((column) => column.includes(workspaceId))

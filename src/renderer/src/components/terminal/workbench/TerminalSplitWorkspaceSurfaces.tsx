@@ -8,7 +8,7 @@ import type { TerminalController } from './use-terminal-controller'
 import { GridViewCellChrome, gridViewCellBodyStyle } from './GridViewCellChrome'
 import {
   closeGridView,
-  hasGridView,
+  useGridViewColumns,
   useCanUseGridView,
   useGridViewState,
   useShownGridColumns
@@ -72,12 +72,13 @@ export function TerminalSplitWorkspaceSurfaces({
   } = controller
   useGridViewShortcuts()
   const gridViewAvailable = useCanUseGridView()
+  const gridHasCells = useGridViewColumns().length > 0
   useEffect(() => {
-    // Turning the setting off ends the view (and forgets it).
-    if (!gridViewAvailable && hasGridView()) {
+    // With the setting off, a view (including one loaded from disk at startup) ends and is forgotten.
+    if (!gridViewAvailable && gridHasCells) {
       closeGridView()
     }
-  }, [gridViewAvailable])
+  }, [gridViewAvailable, gridHasCells])
   const gridState = useGridViewState()
   const shownGridColumns = useShownGridColumns()
   // Focus mode (or any workspace opened outside the view): the active one alone, under a header with "Back to view".
