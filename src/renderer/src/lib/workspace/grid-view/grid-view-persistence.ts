@@ -10,7 +10,7 @@ export type GridViewSnapshot = {
   returnWorkspaceId: string | null
 }
 
-// This window's own storage: the grid is desktop-only and never reaches the runtime or paired clients.
+// Legacy localStorage key, migrated to the main-process file once (see loadSavedGridView).
 export const GRID_VIEW_STORAGE_KEY = 'orca.gridView.v1'
 
 export function serializeGridView(snapshot: GridViewSnapshot): string {
@@ -68,22 +68,35 @@ export function parseGridView(raw: string | null): GridViewSnapshot | null {
   return { columns, focused: record.focused === true, returnWorkspaceId }
 }
 
-export function readSavedGridView(): GridViewSnapshot | null {
+function gridViewStateApi(): NonNullable<typeof window.api.gridViewState> | null {
+  return (typeof window === 'undefined' ? undefined : window.api?.gridViewState) ?? null
+}
+
+/** Earlier builds kept the view in localStorage, which a force-quit can lose; read it once to move it. */
+function takeLegacyGridView(): GridViewSnapshot | null {
   try {
-    return parseGridView(globalThis.localStorage?.getItem(GRID_VIEW_STORAGE_KEY) ?? null)
+    const legacy = parseGridView(globalThis.localStorage?.getItem(GRID_VIEW_STORAGE_KEY) ?? null)
+    globalThis.localStorage?.removeItem(GRID_VIEW_STORAGE_KEY)
+    return legacy
   } catch {
     return null
   }
 }
 
-export function saveGridView(snapshot: GridViewSnapshot): void {
-  try {
-    if (snapshot.columns.length === 0) {
-      globalThis.localStorage?.removeItem(GRID_VIEW_STORAGE_KEY)
-    } else {
-      globalThis.localStorage?.setItem(GRID_VIEW_STORAGE_KEY, serializeGridView(snapshot))
-    }
-  } catch {
-    // Storage full or unavailable: the view still works for this session.
+/** The view saved by the desktop's main process (moving a localStorage one there first); null off desktop. */
+export async function loadSavedGridView(): Promise<GridViewSnapshot | null> {
+  const api = gridViewStateApi()
+  if (!api) {
+    return null
   }
+  const legacy = takeLegacyGridView()
+  const saved = parseGridView(await api.read().catch(() => null))
+  if (!saved && legacy) {
+    api.write(serializeGridView(legacy))
+  }
+  return saved ?? legacy
+}
+
+export function saveGridView(snapshot: GridViewSnapshot): void {
+  gridViewStateApi()?.write(snapshot.columns.length > 0 ? serializeGridView(snapshot) : null)
 }
