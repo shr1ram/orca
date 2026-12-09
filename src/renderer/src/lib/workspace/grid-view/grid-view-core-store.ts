@@ -106,3 +106,25 @@ export function setGridCellHost(
     hostByWorkspaceId: { ...state.hostByWorkspaceId, [workspaceId]: executionHostId }
   })
 }
+
+/** The grid cells the workbench draws right now (stored cells without a surface are left out); null off grid. */
+export const renderedGridCellsStore = createStore<{ ids: readonly string[] | null }>(() => ({
+  ids: null
+}))
+
+/**
+ * The workspaces on screen beside the active one: every drawn grid cell while the grid shows, else the
+ * active workspace alone. A stored cell the workbench is not drawing is not on screen.
+ */
+export function onScreenWorkspaceIds(activeWorkspaceId: string | null): readonly string[] {
+  const shown = getShownWorkspaceIds(gridViewStore.getState(), activeWorkspaceId)
+  if (shown.length < 2) {
+    return shown
+  }
+  const drawn = renderedGridCellsStore.getState().ids
+  return drawn
+    ? shown.filter((id) => drawn.includes(id))
+    : activeWorkspaceId
+      ? [activeWorkspaceId]
+      : []
+}

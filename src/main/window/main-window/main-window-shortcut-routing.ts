@@ -189,6 +189,29 @@ export function installMainWindowShortcutRouting(args: {
         }),
         Date.now()
       )
+      if (
+        detected &&
+        matchGridViewShortcut(
+          getGridViewScreen(mainWindow.webContents),
+          { doubleTapModifier: detected.modifier },
+          process.platform,
+          keybindings,
+          appShortcutContext
+        )
+      ) {
+        // A grid chord remapped to a double tap: replay it into the renderer's key owners, as from a page.
+        event.preventDefault()
+        mainWindow.webContents.send('ui:browserPageTabShortcut', {
+          key: input.key,
+          code: input.code,
+          alt: false,
+          meta: false,
+          control: false,
+          shift: false,
+          doubleTapModifier: detected.modifier
+        })
+        return
+      }
       if (detected) {
         const doubleTapAction = resolveWindowShortcutAction(
           { type: 'keyDown', doubleTapModifier: detected.modifier },
