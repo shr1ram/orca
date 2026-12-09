@@ -268,7 +268,7 @@ export function useRepoHeaderDrag({
           !moved &&
           session !== null &&
           session.promoted &&
-          dropProjectIntoGridView(session.repo.id, event.clientX, event.clientY)
+          dropProjectIntoGridView(session.repo, event.clientX, event.clientY)
         endDrag(commit && !moved && !intoGrid)
       },
       onCancel: () => endDrag(false)
