@@ -1,4 +1,4 @@
-import { memo, useCallback, useContext, useMemo } from 'react'
+import { memo, useCallback, useMemo } from 'react'
 import { useShallow } from '@/store/shallow'
 import type { Tab, TabGroup } from '../../../../../shared/workspace-layout/tab-groups/tab-types'
 import type { TerminalTab } from '../../../../../shared/workspace-layout/terminal-tab-types'
@@ -17,7 +17,7 @@ import { RetainedPaneHost } from '../../tab-group/retained-pane/RetainedPaneHost
 import { TerminalOverlaySlot } from './TerminalOverlaySlot'
 import { captureWorkspaceEmptiedReaction } from '../../../lib/workspace/tabs/close/workspace-emptied-reaction'
 import { TerminalRestoringPlaceholder } from './TerminalRestoringPlaceholder'
-import { GridViewCellContext } from '@/lib/workspace/grid-view/grid-view-cell-context'
+import { useOwnsInputInCell } from '@/lib/workspace/grid-view/grid-view-cell-context'
 import { useTerminalTabColdParking } from '../parking/lifecycle/use-terminal-tab-cold-parking'
 import { appStoreActions } from '@/store/actions'
 
@@ -85,8 +85,7 @@ const TerminalPaneOverlayLayer = memo(function TerminalPaneOverlayLayer({
   )
   const focusGroup = appStoreActions.focusGroup
   // Grid cells all show, but only the active workspace's cell owns input: others never take focus on reveal or wake.
-  const inGridCell = useContext(GridViewCellContext)
-  const ownsInput = useAppStore((state) => !inGridCell || state.activeWorktreeId === worktreeId)
+  const ownsInput = useOwnsInputInCell(worktreeId)
   const consumeSuppressedPtyExit = appStoreActions.consumeSuppressedPtyExit
 
   useNativeChatToggleShortcut(worktreeId, isWorktreeActive && ownsNativeChatToggleShortcut)
