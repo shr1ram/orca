@@ -87,3 +87,17 @@ export function keepHosts(
 export function gridCellHost(workspaceId: string): ExecutionHostId | undefined {
   return gridViewStore.getState().hostByWorkspaceId[workspaceId]
 }
+
+/** Records the host a cell was added from (a drop resolves it from the workspace's row). */
+export function setGridCellHost(
+  workspaceId: string,
+  executionHostId: ExecutionHostId | undefined
+): void {
+  if (!executionHostId) {
+    return
+  }
+  const state = gridViewStore.getState()
+  gridViewStore.setState({
+    hostByWorkspaceId: { ...state.hostByWorkspaceId, [workspaceId]: executionHostId }
+  })
+}

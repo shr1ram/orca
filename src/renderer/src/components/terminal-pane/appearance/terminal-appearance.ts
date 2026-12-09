@@ -42,6 +42,7 @@ import { contrastRatio, hexToRgb, over, type Rgba } from '../../../../../shared/
 import { getTerminalFontSizeOverride } from './terminal-font-size-overrides'
 import {
   autoFitFontSizeFor,
+  setTerminalAutoFitPaused,
   DEFAULT_TERMINAL_AUTO_FIT,
   setTerminalAutoFitConfig
 } from '@/lib/pane-manager/terminal-fit/terminal-auto-fit-font'
@@ -233,6 +234,7 @@ export function applyTerminalAppearance(
     // Hidden panes defer cursor blink so settings changes cannot restart their blink timer.
     setTerminalCursorBlinkOption(pane.terminal, settings.terminalCursorBlink)
     const paneSize = getTerminalFontSizeOverride(pane.leafId)
+    setTerminalAutoFitPaused(pane.terminal, paneSize !== undefined)
     const metricOptions = {
       fontSize: autoFitFontSizeFor(pane.terminal, paneSize ?? settings.terminalFontSize),
       fontFamily: buildFontFamily(pluginFontFamilyWhenLoaded(settings.terminalFontFamily)),

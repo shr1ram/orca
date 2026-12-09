@@ -7,6 +7,11 @@ import {
   type GridViewDropSide
 } from './grid-view-layout'
 import { flushGridViewSave, setGridViewColumns } from './grid-view-store'
+import { setGridCellHost } from './grid-view-core-store'
+import {
+  getRepoExecutionHostId,
+  type ExecutionHostId
+} from '../../../../../shared/execution-host/execution-host'
 import { useAppStore } from '@/store'
 import { selectWorktreesByRepo } from '@/store/workspaces/catalog/workspace-record-fields'
 
@@ -90,11 +95,27 @@ export function commitGridViewSidebarDrop(
   const [workspaceId] = workspaceIds
   const next = hit.target && workspaceId ? insertBesideOrAdd(hit.target, workspaceId) : null
   if (next && workspaceId) {
+    const executionHostId = workspaceRowHost(workspaceId)
     setGridViewColumns(next)
+    setGridCellHost(workspaceId, executionHostId)
     flushGridViewSave()
-    activateAndRevealWorkspace(workspaceId)
+    activateAndRevealWorkspace(workspaceId, executionHostId ? { executionHostId } : undefined)
   }
   return true
+}
+
+/** The host of a workspace's row, as Add to View uses it: the row's own, else its repo's. */
+function workspaceRowHost(workspaceId: string): ExecutionHostId | undefined {
+  const state = useAppStore.getState()
+  const workspace = state.getKnownWorktreeById(workspaceId)
+  if (!workspace) {
+    return undefined
+  }
+  if (workspace.hostId) {
+    return workspace.hostId
+  }
+  const repo = state.repos.find((candidate) => candidate.id === workspace.repoId)
+  return repo ? getRepoExecutionHostId(repo) : undefined
 }
 
 /** A dragged project header adds its workspace when it has exactly one; true when released over the grid. */
