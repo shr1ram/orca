@@ -7,6 +7,10 @@ export type GridViewStateApi = {
   read: () => Promise<string | null>
   /** Saves it, or clears it with null; main writes in arrival order. True once it is on disk. */
   write: (raw: string | null) => Promise<boolean>
+  /** The grid earlier builds kept for every profile; null when there is none. */
+  readLegacy: () => Promise<string | null>
+  /** Removes that shared grid once a profile has adopted it. */
+  forgetLegacy: () => Promise<boolean>
   /** What the grid shows, so main routes its chords here ahead of worktree history. */
   setScreen: (screen: GridViewScreen) => void
 }
@@ -14,6 +18,8 @@ export type GridViewStateApi = {
 export const gridViewStateApi = {
   read: () => ipcRenderer.invoke('gridView:read'),
   write: (raw) => ipcRenderer.invoke('gridView:write', raw),
+  readLegacy: () => ipcRenderer.invoke('gridView:readLegacy'),
+  forgetLegacy: () => ipcRenderer.invoke('gridView:forgetLegacy'),
   setScreen: (screen) => {
     void ipcRenderer.invoke('gridView:setScreen', screen)
   }

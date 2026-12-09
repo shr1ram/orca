@@ -2,7 +2,7 @@ import { app, ipcMain, type WebContents } from 'electron'
 import { readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { GridViewScreen } from '../../shared/keybindings/grid-view-shortcuts'
-import { isTrustedUIRenderer } from './ui'
+import { isFullTrustUIRenderer } from './ui'
 
 // The desktop grid view's saved layout, one per Orca profile. A file of its own, outside profile state
 // and UI state, so no runtime RPC, paired client, phone or settings sync ever reads it.
@@ -30,17 +30,12 @@ async function readBounded(path: string): Promise<string | null> {
 }
 
 async function readGridViewState(): Promise<string | null> {
-  const path = gridViewPath()
-  const own = await readBounded(path)
-  if (own !== null || path === legacySharedPath()) {
-    return own
-  }
-  const shared = await readBounded(legacySharedPath())
-  if (shared !== null) {
-    await writeGridViewState(shared)
-    await rm(legacySharedPath(), { force: true })
-  }
-  return shared
+  return readBounded(gridViewPath())
+}
+
+/** The shared file of earlier builds, for the renderer to adopt only when its cells are this profile's. */
+async function readLegacySharedGridView(): Promise<string | null> {
+  return gridViewPath() === legacySharedPath() ? null : readBounded(legacySharedPath())
 }
 
 async function writeGridViewState(raw: unknown): Promise<void> {
@@ -82,7 +77,7 @@ export function registerGridViewStateHandlers(store: {
   profileDirectory = () => store.getProfileStorageDirectory()
   // Only Orca's own UI window reads or writes the grid: never a companion window or a page.
   ipcMain.handle('gridView:setScreen', (event, screen: unknown) => {
-    if (!isTrustedUIRenderer(event.sender)) {
+    if (!isFullTrustUIRenderer(event.sender)) {
       return
     }
     const { id } = event.sender
@@ -92,11 +87,29 @@ export function registerGridViewStateHandlers(store: {
     screens.set(id, screen === 'grid' || screen === 'focus' ? screen : 'none')
   })
   ipcMain.handle('gridView:read', (event) =>
-    isTrustedUIRenderer(event.sender) ? readGridViewState() : null
+    isFullTrustUIRenderer(event.sender) ? readGridViewState() : null
   )
+  ipcMain.handle('gridView:readLegacy', (event) =>
+    isFullTrustUIRenderer(event.sender) ? readLegacySharedGridView() : null
+  )
+  // Removed in the write chain, after the adopting profile's copy is on disk, and before quit finishes.
+  ipcMain.handle('gridView:forgetLegacy', (event) => {
+    if (!isFullTrustUIRenderer(event.sender) || gridViewPath() === legacySharedPath()) {
+      return false
+    }
+    const forget = writes.then(
+      () => rm(legacySharedPath(), { force: true }),
+      () => rm(legacySharedPath(), { force: true })
+    )
+    writes = forget
+    return forget.then(
+      () => true,
+      () => false
+    )
+  })
   // Resolves true once this write (and every earlier one) is on disk.
   ipcMain.handle('gridView:write', (event, raw: unknown) => {
-    if (!isTrustedUIRenderer(event.sender)) {
+    if (!isFullTrustUIRenderer(event.sender)) {
       return false
     }
     const write = writes.then(
