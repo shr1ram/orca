@@ -144,12 +144,7 @@ export function RetainedPaneHost({
       onShown?.(overlayRef.current)
     }
   }, [isVisible, onShown])
-  const focusGroup = useCallback(() => {
-    if (groupId !== undefined && onFocusOwningGroup) {
-      onFocusOwningGroup(groupId)
-    }
-  }, [groupId, onFocusOwningGroup])
-  // Chats render beside the grid cells, so a press here must activate its cell itself.
+  // Chats render beside the grid cells, so a press or focus (Tab, assistive tech) here activates its cell itself.
   const pressPane = useCallback(() => {
     activateGridCell(worktreeId)
     if (groupId !== undefined && onFocusOwningGroup) {
@@ -172,7 +167,7 @@ export function RetainedPaneHost({
       inert={!isVisible}
       aria-hidden={!isVisible}
       onPointerDown={pressPane}
-      onFocusCapture={focusGroup}
+      onFocusCapture={pressPane}
     >
       {awaitsFirstFallbackRect ? null : children}
     </div>
