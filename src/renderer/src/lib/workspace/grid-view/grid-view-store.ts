@@ -2,13 +2,25 @@ import { useMemo } from 'react'
 import { useStore } from 'zustand'
 import { createStore } from 'zustand/vanilla'
 import { useAppStore } from '@/store'
-import { addToGridView, gridViewWorkspaceIds, type GridViewColumns } from './grid-view-layout'
+import {
+  addToGridView,
+  gridViewWorkspaceIds,
+  removeFromGridView,
+  type GridViewColumns
+} from './grid-view-layout'
 
-// Desktop window state only: never persisted to the runtime or synced to paired clients.
-type GridViewState = { columns: GridViewColumns }
+// Desktop window state only: never synced to paired clients.
+export type GridViewState = {
+  columns: GridViewColumns
+  /** Focus mode: the active workspace shows alone, with a way back to the view. */
+  focused: boolean
+  /** The cell to return to when focus mode left the grid for a workspace outside it. */
+  returnWorkspaceId: string | null
+}
 
 const EMPTY: GridViewColumns = []
-export const gridViewStore = createStore<GridViewState>(() => ({ columns: EMPTY }))
+const CLOSED: GridViewState = { columns: EMPTY, focused: false, returnWorkspaceId: null }
+export const gridViewStore = createStore<GridViewState>(() => CLOSED)
 
 function isWebClient(): boolean {
   return (globalThis as { __ORCA_WEB_CLIENT__?: boolean }).__ORCA_WEB_CLIENT__ === true
@@ -16,6 +28,10 @@ function isWebClient(): boolean {
 
 export function canUseGridView(): boolean {
   return !isWebClient()
+}
+
+function inGrid(columns: GridViewColumns, workspaceId: string | null): boolean {
+  return workspaceId !== null && columns.some((column) => column.includes(workspaceId))
 }
 
 /** Starts the view with the active workspace beside the added one; false when the view is full. */
@@ -31,51 +47,94 @@ export function addWorkspaceToGridView(
   if (!next) {
     return false
   }
-  gridViewStore.setState({ columns: next })
+  setGridViewColumns(next)
   return true
 }
 
 export function setGridViewColumns(columns: GridViewColumns): void {
+  gridViewStore.setState({ columns, focused: false })
+}
+
+/** Removes a cell; a view left with one cell ends, since one cell is just the normal layout. */
+export function removeWorkspaceFromGridView(workspaceId: string): void {
+  const columns = removeFromGridView(gridViewStore.getState().columns, workspaceId)
+  if (gridViewWorkspaceIds(columns).length < 2) {
+    closeGridView()
+    return
+  }
   gridViewStore.setState({ columns })
 }
 
 export function closeGridView(): void {
-  gridViewStore.setState({ columns: EMPTY })
+  gridViewStore.setState(CLOSED)
 }
 
 export function hasGridView(): boolean {
   return gridViewStore.getState().columns.length > 0
 }
 
-/** The grid shows while its workspaces include the active one; otherwise only the active one shows. */
+/** Shows the active workspace alone; remembers the grid cell to go back to. */
+export function enterGridViewFocus(activeWorkspaceId: string | null): void {
+  const state = gridViewStore.getState()
+  if (state.columns.length === 0) {
+    return
+  }
+  gridViewStore.setState({
+    focused: true,
+    returnWorkspaceId: inGrid(state.columns, activeWorkspaceId)
+      ? activeWorkspaceId
+      : state.returnWorkspaceId
+  })
+}
+
+/** Leaves focus mode; returns the workspace to activate when the active one is not in the view. */
+export function leaveGridViewFocus(activeWorkspaceId: string | null): string | null {
+  const state = gridViewStore.getState()
+  gridViewStore.setState({ focused: false })
+  if (inGrid(state.columns, activeWorkspaceId)) {
+    return null
+  }
+  return inGrid(state.columns, state.returnWorkspaceId)
+    ? state.returnWorkspaceId
+    : (state.columns[0]?.[0] ?? null)
+}
+
+/** The grid shows while not in focus mode and its workspaces include the active one. */
 export function shownGridColumns(
-  columns: GridViewColumns,
+  state: GridViewState,
   activeWorkspaceId: string | null
 ): GridViewColumns | null {
-  return activeWorkspaceId && columns.some((column) => column.includes(activeWorkspaceId))
-    ? columns
-    : null
+  return !state.focused && inGrid(state.columns, activeWorkspaceId) ? state.columns : null
 }
 
 /** Workspaces on screen in the terminal workbench ("shown"); only the active one owns input. */
 export function getShownWorkspaceIds(
-  columns: GridViewColumns,
+  state: GridViewState,
   activeWorkspaceId: string | null
 ): readonly string[] {
-  const grid = shownGridColumns(columns, activeWorkspaceId)
+  const grid = shownGridColumns(state, activeWorkspaceId)
   return grid ? gridViewWorkspaceIds(grid) : activeWorkspaceId ? [activeWorkspaceId] : EMPTY_IDS
 }
 
 const EMPTY_IDS: readonly string[] = []
+
+function selectGridViewState(state: GridViewState): GridViewState {
+  return state
+}
+
+/** The store holds only grid state, and every setState replaces it, so the whole object is the snapshot. */
+export function useGridViewState(): GridViewState {
+  return useStore(gridViewStore, selectGridViewState)
+}
 
 export function useGridViewColumns(): GridViewColumns {
   return useStore(gridViewStore, (state) => state.columns)
 }
 
 export function useShownGridColumns(): GridViewColumns | null {
-  const columns = useGridViewColumns()
-  const activeWorkspaceId = useAppStore((state) => state.activeWorktreeId)
-  return shownGridColumns(columns, activeWorkspaceId)
+  const state = useGridViewState()
+  const activeWorkspaceId = useAppStore((app) => app.activeWorktreeId)
+  return shownGridColumns(state, activeWorkspaceId)
 }
 
 export function useIsGridViewShown(): boolean {
@@ -84,9 +143,9 @@ export function useIsGridViewShown(): boolean {
 }
 
 export function useShownWorkspaceIds(activeWorkspaceId: string | null): ReadonlySet<string> {
-  const columns = useGridViewColumns()
+  const state = useGridViewState()
   return useMemo(
-    () => new Set(getShownWorkspaceIds(columns, activeWorkspaceId)),
-    [columns, activeWorkspaceId]
+    () => new Set(getShownWorkspaceIds(state, activeWorkspaceId)),
+    [state, activeWorkspaceId]
   )
 }

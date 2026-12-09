@@ -28590,7 +28590,9 @@
       "botItemBack": "Back to items",
       "botItemPrevious": "Previous item",
       "botItemNext": "Next item",
-      "pageSearch": "Search this page"
+      "pageSearch": "Search this page",
+      "gridViewFocusCell": "Show grid cell 1–9 alone",
+      "gridViewClose": "Close grid view"
     },
     "group": {
       "global": "Global",
@@ -33694,6 +33696,11 @@
         "closeGrid": "close grid",
         "closeView": "close view"
       }
+    },
+    "cell": {
+      "focus": "Show alone",
+      "remove": "Remove from view",
+      "back": "Back to view"
     }
   }
 }

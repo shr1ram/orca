@@ -217,5 +217,22 @@ export const KEYBINDING_DEFINITION_CORE_4: readonly KeybindingDefinition[] = [
     conflictGroups: ['global', 'tabs', 'botItem'],
     searchKeywords: ['shortcut', 'bot', 'item', 'items', 'next', 'down'],
     defaultBindings: platformBindings(['Mod+Alt+ArrowDown'])
+  },
+  {
+    id: 'gridView.focusCellByIndex',
+    title: 'Show Grid Cell 1–9 Alone',
+    group: 'Global',
+    scope: 'global',
+    searchKeywords: ['shortcut', 'grid', 'view', 'cell', 'focus', 'number', 'digit', '1-9'],
+    // Why: Mod+1–9 switch workspaces and Mod+Shift+3/4/5 are macOS screenshots; elsewhere Ctrl+Alt is AltGr, so unbound.
+    defaultBindings: { darwin: ['Mod+Alt+1'], linux: [], win32: [] }
+  },
+  {
+    id: 'gridView.close',
+    title: 'Close Grid View',
+    group: 'Global',
+    scope: 'global',
+    searchKeywords: ['shortcut', 'grid', 'view', 'close', 'end'],
+    defaultBindings: { darwin: ['Mod+Alt+W'], linux: [], win32: [] }
   }
 ]

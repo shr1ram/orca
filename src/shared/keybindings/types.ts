@@ -53,6 +53,8 @@ export type KeybindingActionId =
   | 'sidebar.sleepingWorkspaces.toggle'
   | 'sidebar.childWorkspaces.toggle'
   | 'sidebar.projects.toggleCollapse'
+  | 'gridView.focusCellByIndex'
+  | 'gridView.close'
   | 'sidebar.focusWorktreeList'
   | 'floatingTerminal.toggle'
   | 'floatingWorkspace.maximize'

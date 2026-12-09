@@ -2,7 +2,15 @@ import type React from 'react'
 import { useAppStore } from '@/store'
 import { useWorktreeMap } from '@/store/slices/worktrees/listing/use-worktree-catalog'
 import type { GridViewCellRect } from '@/lib/workspace/grid-view/grid-view-layout'
-import { activateGridCell } from '@/lib/workspace/grid-view/grid-view-activation'
+import { LayoutGrid, X } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { useTranslate } from '@/i18n/use-translate'
+import {
+  activateGridCell,
+  backToGridView,
+  focusGridCell,
+  removeGridCell
+} from '@/lib/workspace/grid-view/grid-view-activation'
 import { cn } from '@/lib/class-names'
 
 export const GRID_VIEW_CELL_HEADER_PX = 28
@@ -37,15 +45,21 @@ export function GridViewCellChrome({
   rect,
   path,
   number,
+  mode,
   isActive
 }: {
   rect: GridViewCellRect
   path: string
-  /** Row by row, left to right. */
-  number: number
+  /** Row by row, left to right; null for a workspace shown in focus mode from outside the view. */
+  number: number | null
+  /** 'focus': the workspace shows alone and the header offers the way back to the view. */
+  mode: 'grid' | 'focus'
   isActive: boolean
 }): React.JSX.Element {
+  const t = useTranslate()
   const title = useWorkspaceTitle(rect.workspaceId, path)
+  const inGrid = mode === 'grid'
+  const highlighted = inGrid && isActive
   const box: React.CSSProperties = {
     left: percent(rect.left),
     width: percent(rect.width),
@@ -57,25 +71,52 @@ export function GridViewCellChrome({
       <div
         className={cn(
           'absolute flex items-center gap-1.5 border-b border-l border-border px-2 text-xs select-none',
-          isActive ? 'bg-accent font-medium text-foreground' : 'bg-background text-muted-foreground'
+          highlighted || !inGrid
+            ? 'bg-accent font-medium text-foreground'
+            : 'bg-background text-muted-foreground'
         )}
         style={{ ...box, height: GRID_VIEW_CELL_HEADER_PX }}
         data-grid-view-cell-header={rect.workspaceId}
-        data-current={isActive ? 'true' : undefined}
+        data-current={highlighted ? 'true' : undefined}
         onPointerDown={() => activateGridCell(rect.workspaceId)}
+        onDoubleClick={inGrid ? () => focusGridCell(rect.workspaceId) : undefined}
       >
-        <span
-          className={cn(
-            'flex h-4 min-w-4 shrink-0 items-center justify-center rounded px-1 text-3xs font-semibold tabular-nums',
-            isActive ? 'bg-grid-view-active text-white' : 'bg-muted text-muted-foreground'
-          )}
-          data-grid-view-cell-number={number}
-        >
-          {number}
-        </span>
-        <span className="min-w-0 truncate">{title}</span>
+        {number !== null ? (
+          <button
+            type="button"
+            className={cn(
+              'flex h-4 min-w-4 shrink-0 items-center justify-center rounded px-1 text-3xs font-semibold tabular-nums',
+              highlighted ? 'bg-grid-view-active text-white' : 'bg-muted text-muted-foreground',
+              inGrid && 'hover:bg-grid-view-active hover:text-white'
+            )}
+            data-grid-view-cell-number={number}
+            disabled={!inGrid}
+            title={inGrid ? t('gridView.cell.focus', 'Show alone') : undefined}
+            onClick={() => focusGridCell(rect.workspaceId)}
+          >
+            {number}
+          </button>
+        ) : null}
+        <span className="min-w-0 flex-1 truncate">{title}</span>
+        {inGrid ? (
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            aria-label={t('gridView.cell.remove', 'Remove from view')}
+            title={t('gridView.cell.remove', 'Remove from view')}
+            onClick={() => removeGridCell(rect.workspaceId)}
+            data-grid-view-cell-remove=""
+          >
+            <X />
+          </Button>
+        ) : (
+          <Button variant="ghost" size="xs" onClick={backToGridView} data-grid-view-back="">
+            <LayoutGrid />
+            {t('gridView.cell.back', 'Back to view')}
+          </Button>
+        )}
       </div>
-      {isActive ? (
+      {highlighted ? (
         // Above retained panes (z-10) so the selection halo isn't covered by cell content.
         <div
           className="pointer-events-none absolute z-20 ring-2 ring-inset ring-grid-view-active"

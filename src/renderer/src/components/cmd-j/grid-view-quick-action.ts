@@ -3,7 +3,6 @@ import { translate } from '@/i18n/i18n'
 import { closeGridView, hasGridView } from '@/lib/workspace/grid-view/grid-view-store'
 import type { CmdJQuickAction } from './quick-actions'
 
-// Temporary way out of the grid view until the cell × and "Close view" shortcut land.
 export function getCloseGridViewQuickAction(): CmdJQuickAction {
   return {
     id: 'close-grid-view',
