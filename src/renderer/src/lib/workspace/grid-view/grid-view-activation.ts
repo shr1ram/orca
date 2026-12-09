@@ -86,9 +86,9 @@ export function activateGridNeighbour(direction: 'left' | 'right' | 'up' | 'down
   }
 }
 
-/** Opening a workspace from the sidebar while a view exists shows it in focus mode. */
-export function focusGridViewForSidebarOpen(): void {
-  enterGridViewFocus(activeWorkspaceId())
+/** Opening a workspace from the sidebar while a view exists shows it in focus mode, returning to the cell left. */
+export function focusGridViewForSidebarOpen(previousActiveId: string | null): void {
+  enterGridViewFocus(previousActiveId)
 }
 
 /** Back to the grid on its cell to return to, or the next cell that still opens when that one cannot. */

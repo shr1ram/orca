@@ -1,5 +1,6 @@
 import { createStore } from 'zustand/vanilla'
 import { activateAndRevealWorkspace } from '@/lib/workspace/activation/worktree-activation'
+import { resumeEphemeralVmWorkspace } from '@/lib/workspace/activation/sidebar-worktree-activation'
 import {
   addToGridView,
   insertIntoGridView,
@@ -100,6 +101,7 @@ export function commitGridViewSidebarDrop(
     setGridCellHost(workspaceId, executionHostId)
     flushGridViewSave()
     activateAndRevealWorkspace(workspaceId, executionHostId ? { executionHostId } : undefined)
+    void resumeEphemeralVmWorkspace(workspaceId)
   }
   return true
 }

@@ -2,6 +2,7 @@ import { LayoutGrid } from 'lucide-react'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { useTranslate } from '@/i18n/use-translate'
 import { activateAndRevealWorkspace } from '@/lib/workspace/activation/worktree-activation'
+import { resumeEphemeralVmWorkspace } from '@/lib/workspace/activation/sidebar-worktree-activation'
 import { addToGridView } from '@/lib/workspace/grid-view/grid-view-layout'
 import {
   addWorkspaceToGridView,
@@ -36,6 +37,8 @@ export function AddToGridViewMenuItem({
       onSelect={() => {
         if (addWorkspaceToGridView(worktreeId, activeWorktreeId, executionHostId)) {
           activateAndRevealWorkspace(worktreeId, executionHostId ? { executionHostId } : undefined)
+          // A suspended VM workspace wakes as it would when opened from the sidebar.
+          void resumeEphemeralVmWorkspace(worktreeId)
         }
       }}
       disabled={disabled || inView || full}
