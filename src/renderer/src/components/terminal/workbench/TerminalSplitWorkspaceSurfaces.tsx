@@ -1,4 +1,5 @@
 import { useEffect, useMemo } from 'react'
+import { renderedGridCellsStore } from '@/lib/workspace/grid-view/grid-view-core-store'
 import { useAnyBrowserGuestNeedsPaint } from '../../browser-pane/host-guest/retention/browser-guest-paint-retention'
 import { NativeChatSurfaceHost } from '../../native-chat/pane/routing/NativeChatSurfaceHost'
 import { WorktreeSplitSurface } from './TerminalWorktreeSplitSurface'
@@ -99,6 +100,15 @@ export function TerminalSplitWorkspaceSurfaces({
     activeView === 'terminal' ? (shownGridColumns ?? focusColumns) : null,
     workspaceSurfaceIdSet
   )
+  // Attention and status capacity treat only the cells drawn here as on screen.
+  const drawnCellsKey =
+    shownGridColumns && activeView === 'terminal'
+      ? cells.rects.map((rect) => rect.workspaceId).join('\n')
+      : ''
+  useEffect(() => {
+    renderedGridCellsStore.setState({ ids: drawnCellsKey ? drawnCellsKey.split('\n') : null })
+    return () => renderedGridCellsStore.setState({ ids: null })
+  }, [drawnCellsKey])
   const cellNumbers = useMemo(
     () => numberGridViewCells(layoutGridView(gridState.columns)),
     [gridState.columns]

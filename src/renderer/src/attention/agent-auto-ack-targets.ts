@@ -13,7 +13,7 @@ import {
   selectFloatingWorkspacePanelVisible,
   type FloatingWorkspacePanelVisibilityState
 } from '@/store/workspaces/floating/floating-workspace-panel-selector'
-import { getShownWorkspaceIds, gridViewStore } from '@/lib/workspace/grid-view/grid-view-core-store'
+import { onScreenWorkspaceIds as onScreenGridWorkspaceIds } from '@/lib/workspace/grid-view/grid-view-core-store'
 
 export type AutoAckTabTarget = {
   tabId: string
@@ -92,7 +92,7 @@ function shownTerminalWorkspaceIds(state: AutoAckTargetState): readonly string[]
   if (state.activeView !== 'terminal' || !state.activeWorktreeId) {
     return []
   }
-  return getShownWorkspaceIds(gridViewStore.getState(), state.activeWorktreeId)
+  return onScreenGridWorkspaceIds(state.activeWorktreeId)
 }
 
 export function onScreenWorkspaceIds(state: AutoAckTargetState): string[] {
