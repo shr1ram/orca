@@ -11,6 +11,7 @@ import { loadSavedGridView, saveGridView } from './grid-view-persistence'
 import {
   CLOSED,
   getShownWorkspaceIds,
+  gridViewHydrationStore,
   gridViewStore,
   inGrid,
   keepHosts,
@@ -73,6 +74,7 @@ if (!isWebClient()) {
       gridViewStore.setState(saved, true)
     }
     hydrated = true
+    gridViewHydrationStore.setState({ hydrated: true })
     // Only a view built before the load answered differs from the file; an unchanged one is not rewritten.
     if (gridViewStore.getState() !== (saved ?? CLOSED)) {
       saveGridView(gridViewStore.getState())
