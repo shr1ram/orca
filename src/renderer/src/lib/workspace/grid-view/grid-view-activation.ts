@@ -91,7 +91,7 @@ export function focusGridViewForSidebarOpen(previousActiveId: string | null): vo
   enterGridViewFocus(previousActiveId)
 }
 
-/** Back to the grid on its cell to return to, or the next cell that still opens when that one cannot. */
+/** Back to the grid on its cell to return to, or the next cell that opens when that one cannot; never removes one. */
 export function backToGridView(): void {
   const returnTo = leaveGridViewFocus(activeWorkspaceId())
   if (!returnTo) {
@@ -101,17 +101,16 @@ export function backToGridView(): void {
     returnTo,
     ...gridViewWorkspaceIds(gridViewStore.getState().columns).filter((id) => id !== returnTo)
   ]
+  // A refused cell (path blocked, host offline) stays in the view; only the next one is tried.
   for (const workspaceId of candidates) {
     if (
       !('refused' in activateAndRevealWorkspaceWithOutcome(workspaceId, revealOptions(workspaceId)))
     ) {
       return
     }
-    removeWorkspaceFromGridView(workspaceId)
-    if (gridViewStore.getState().columns.length === 0) {
-      return
-    }
   }
+  // None opens: stay on the workspace shown alone, with the way back kept.
+  enterGridViewFocus(activeWorkspaceId())
 }
 
 /** × on a cell: the workspace leaves the view but keeps running. */
