@@ -7,6 +7,19 @@ function macOnly(binding: string): KeybindingDefinition['defaultBindings'] {
 
 type Direction = 'Left' | 'Right' | 'Up' | 'Down'
 
+const GRID_VIEW_SHADOWED_SCOPES: KeybindingDefinition['conflictGroups'] = [
+  'gridView',
+  'global',
+  'tabs',
+  'terminal',
+  'browser',
+  'editor',
+  'fileExplorer',
+  'composer',
+  'chat',
+  'botItem'
+]
+
 function moveDefinition(direction: Direction): KeybindingDefinition {
   return {
     id: `gridView.activate${direction}` satisfies `gridView.activate${Direction}`,
@@ -14,6 +27,8 @@ function moveDefinition(direction: Direction): KeybindingDefinition {
     group: 'Global',
     // Why: scoped to the grid on screen, where it wins over worktree history and bot items; main yields to it there.
     scope: 'gridView',
+    // The grid's key owner runs first in the workbench, so a remap onto any workbench chord is a real conflict.
+    conflictGroups: GRID_VIEW_SHADOWED_SCOPES,
     allowInTerminal: true,
     searchKeywords: ['shortcut', 'grid', 'view', 'cell', 'active', 'move', direction.toLowerCase()],
     defaultBindings: macOnly(`Mod+Alt+Arrow${direction}`)
@@ -48,7 +63,20 @@ export const KEYBINDING_DEFINITIONS_GRID_VIEW: readonly KeybindingDefinition[] =
     title: 'Close Grid View',
     group: 'Global',
     scope: 'global',
+    allowInTerminal: true,
     searchKeywords: ['shortcut', 'grid', 'view', 'close', 'end'],
     defaultBindings: macOnly('Mod+Alt+W')
   }
 ]
+
+export const GRID_VIEW_ACTION_IDS = KEYBINDING_DEFINITIONS_GRID_VIEW.map(
+  (definition) => definition.id
+)
+
+/** Shared on purpose: the grid takes these chords only while it shows; elsewhere they keep these meanings. */
+export const GRID_VIEW_YIELDING_ACTION_IDS: ReadonlySet<string> = new Set([
+  'worktree.history.back',
+  'worktree.history.forward',
+  'botItem.previous',
+  'botItem.next'
+])

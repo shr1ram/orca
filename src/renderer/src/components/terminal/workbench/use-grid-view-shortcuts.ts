@@ -34,7 +34,11 @@ export function useGridViewShortcuts(): void {
         event.isComposing ||
         event.key === 'Process' ||
         (event.target instanceof Element &&
-          event.target.closest('[data-shortcut-recorder-active]') !== null)
+          // The recorder takes chords; Monaco Find's own ⌥⌘ toggles (⌥⌘W whole word) and dialogs keep theirs.
+          event.target.closest(
+            '[data-shortcut-recorder-active], .monaco-editor .find-widget, [role="dialog"], [role="alertdialog"]'
+          ) !== null) ||
+        useAppStore.getState().activeModal !== 'none'
       ) {
         return
       }
