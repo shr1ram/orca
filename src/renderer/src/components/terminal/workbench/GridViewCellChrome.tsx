@@ -1,4 +1,6 @@
 import type React from 'react'
+import { useOptionalShortcutLabel } from '@/lib/keyboard/useShortcutLabel'
+import { withShortcutHint } from '@/lib/keyboard/with-shortcut-hint'
 import { useAppStore } from '@/store'
 import { useWorktreeMap } from '@/store/slices/worktrees/listing/use-worktree-catalog'
 import type { GridViewCellRect } from '@/lib/workspace/grid-view/grid-view-layout'
@@ -62,6 +64,7 @@ export function GridViewCellChrome({
   const inGrid = mode === 'grid'
   const startHeaderDrag = useGridCellHeaderDrag(rect.workspaceId)
   const highlighted = inGrid && isActive
+  const backShortcut = useOptionalShortcutLabel('gridView.toggleFocus')
   const box: React.CSSProperties = {
     left: percent(rect.left),
     width: percent(rect.width),
@@ -118,7 +121,13 @@ export function GridViewCellChrome({
             <X />
           </Button>
         ) : (
-          <Button variant="ghost" size="xs" onClick={backToGridView} data-grid-view-back="">
+          <Button
+            variant="ghost"
+            size="xs"
+            onClick={backToGridView}
+            title={withShortcutHint(t('gridView.cell.back', 'Back to view'), backShortcut)}
+            data-grid-view-back=""
+          >
             <LayoutGrid />
             {t('gridView.cell.back', 'Back to view')}
           </Button>

@@ -28605,7 +28605,12 @@
       "botItemPrevious": "Previous item",
       "botItemNext": "Next item",
       "pageSearch": "Search this page",
-      "gridViewFocusCell": "Show grid cell 1–9 alone",
+      "gridViewActivateCell": "Make grid cell 1–9 active",
+      "gridViewToggleFocus": "Show active grid cell alone / back to view",
+      "gridViewActivateLeft": "Make the grid cell to the left active",
+      "gridViewActivateRight": "Make the grid cell to the right active",
+      "gridViewActivateUp": "Make the grid cell above active",
+      "gridViewActivateDown": "Make the grid cell below active",
       "gridViewClose": "Close grid view"
     },
     "group": {

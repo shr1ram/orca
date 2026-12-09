@@ -9,6 +9,7 @@ import {
   type GridViewColumns
 } from './grid-view-layout'
 import { loadSavedGridView, saveGridView } from './grid-view-persistence'
+import type { GridViewScreen } from '../../../../../shared/keybindings/grid-view-shortcuts'
 
 // Desktop window state only: never synced to paired clients.
 export type GridViewState = {
@@ -181,6 +182,25 @@ export function useShownGridColumns(): GridViewColumns | null {
   const state = useGridViewState()
   const activeWorkspaceId = useAppStore((app) => app.activeWorktreeId)
   return shownGridColumns(state, activeWorkspaceId)
+}
+
+/** The grid on screen, one of its cells alone (focus mode, or another view open), or no grid. */
+export function gridViewScreen(
+  state: GridViewState,
+  activeWorkspaceId: string | null,
+  activeView: string
+): GridViewScreen {
+  if (state.columns.length === 0) {
+    return 'none'
+  }
+  return activeView === 'terminal' && shownGridColumns(state, activeWorkspaceId) ? 'grid' : 'focus'
+}
+
+export function useGridViewScreen(): GridViewScreen {
+  const state = useGridViewState()
+  const activeWorkspaceId = useAppStore((app) => app.activeWorktreeId)
+  const activeView = useAppStore((app) => app.activeView)
+  return gridViewScreen(state, activeWorkspaceId, activeView)
 }
 
 export function useIsGridViewShown(): boolean {

@@ -1,5 +1,6 @@
 import type { KeybindingDefinition } from './types'
 import { platformBindings } from './definitions-support'
+import { KEYBINDING_DEFINITIONS_GRID_VIEW } from './definitions-grid-view'
 
 const WINDOWS_LINUX_TOGGLE_BINDINGS = ['Mod+Shift+F11', 'Mod+Shift+J']
 
@@ -218,21 +219,5 @@ export const KEYBINDING_DEFINITION_CORE_4: readonly KeybindingDefinition[] = [
     searchKeywords: ['shortcut', 'bot', 'item', 'items', 'next', 'down'],
     defaultBindings: platformBindings(['Mod+Alt+ArrowDown'])
   },
-  {
-    id: 'gridView.focusCellByIndex',
-    title: 'Show Grid Cell 1–9 Alone',
-    group: 'Global',
-    scope: 'global',
-    searchKeywords: ['shortcut', 'grid', 'view', 'cell', 'focus', 'number', 'digit', '1-9'],
-    // Why: Mod+1–9 switch workspaces and Mod+Shift+3/4/5 are macOS screenshots; elsewhere Ctrl+Alt is AltGr, so unbound.
-    defaultBindings: { darwin: ['Mod+Alt+1'], linux: [], win32: [] }
-  },
-  {
-    id: 'gridView.close',
-    title: 'Close Grid View',
-    group: 'Global',
-    scope: 'global',
-    searchKeywords: ['shortcut', 'grid', 'view', 'close', 'end'],
-    defaultBindings: { darwin: ['Mod+Alt+W'], linux: [], win32: [] }
-  }
+  ...KEYBINDING_DEFINITIONS_GRID_VIEW
 ]

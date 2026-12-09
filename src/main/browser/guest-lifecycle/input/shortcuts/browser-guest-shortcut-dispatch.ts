@@ -15,6 +15,8 @@ import {
   matchesGuestReboundWorktreeChord
 } from './browser-guest-tab-shortcut'
 import { textInputOwnsComposition } from '../../../../../shared/keybindings/text-input-shortcut-policy'
+import { matchGridViewShortcut } from '../../../../../shared/keybindings/grid-view-shortcuts'
+import { getGridViewScreen } from '../../../../ipc/grid-view-state'
 
 export type ShouldForwardDictationShortcut = () => boolean
 export type IsMobileEmulatorEnabled = () => boolean
@@ -85,6 +87,21 @@ export function forwardGuestShortcutInput(
       const renderer = resolveRenderer(browserTabId)
       return renderer !== null && isLocalRenderer?.(renderer) === true
     })()
+  const gridRenderer = resolveRenderer(browserTabId)
+  if (
+    !textInputOwnsComposition(input) &&
+    matchGridViewShortcut(getGridViewScreen(gridRenderer), input, process.platform, keybindings, {
+      context: 'app'
+    })
+  ) {
+    // Why: a page is its own process; replay the grid's chords into Orca, ahead of worktree history.
+    event.preventDefault()
+    if (!input.isAutoRepeat) {
+      const { key, code, alt, meta, control, shift } = input
+      gridRenderer?.send('ui:browserPageTabShortcut', { key, code, alt, meta, control, shift })
+    }
+    return true
+  }
   if (action?.type === 'zoom') {
     if (!page) {
       // Why: a plugin frame has no page zoom; Orca zooms what it would with focus outside a pane.
