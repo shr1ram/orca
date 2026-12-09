@@ -1,4 +1,5 @@
 import type { ProviderAccountOrder } from '../agent-accounts/provider-account-order'
+import type { GridViewSettings } from './grid-view-settings'
 import type { PausedAccounts } from './paused-accounts'
 import type { WorkspaceChatHistorySettings } from './workspace-chat-history-settings'
 import type { ProjectGroupingClientSettings } from '../project/grouping/project-grouping-settings'
@@ -102,6 +103,7 @@ export type GlobalSettingsBase = AntigravityChatAuthSettings &
   PluginUpdatePolicySettings &
   PluginSystemSettings &
   TerminalScrollSettings &
+  GridViewSettings &
   TerminalBoldBrightSettings &
   TerminalColorOverrideGlobalSettings &
   WindowMaterialSettings &
@@ -142,10 +144,4 @@ export type GlobalSettingsBase = AntigravityChatAuthSettings &
     skipClaudeRateLimitResetConfirm: boolean
     /** Why: Force Push can overwrite others' commits on the remote; keep this skip separate from local confirmations. */
     skipForcePushConfirm: boolean
-    /** Shrink a narrow terminal pane's font until it shows terminalAutoFitMinColumns, down to terminalAutoFitMinFontSize. */
-    terminalAutoFitFont?: boolean
-    terminalAutoFitMinColumns?: number
-    terminalAutoFitMinFontSize?: number
-    /** Experimental desktop grid view: several workspaces on screen at once. */
-    experimentalGridView?: boolean
   }
