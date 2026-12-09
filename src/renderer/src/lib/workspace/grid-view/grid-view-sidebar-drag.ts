@@ -77,17 +77,19 @@ export function endGridViewSidebarDrag(): void {
 
 /**
  * Beside the anchor cell; an anchor outside the view (focus mode elsewhere) just adds to the view. Built
- * from the saved columns, not the drawn ones, so cells not drawn just now (a host offline) are kept.
+ * from the saved columns, not the drawn ones, so cells not drawn just now (a host offline) are kept;
+ * with no view yet, from the active workspace the drop landed on.
  */
 function insertBesideOrAdd(
   target: GridViewDropTarget,
   workspaceId: string
 ): GridViewColumns | null {
   const saved = gridViewStore.getState().columns
-  const anchorInView = saved.some((column) => column.includes(target.anchorId))
+  const base = saved.length > 0 ? saved : target.columns
+  const anchorInView = base.some((column) => column.includes(target.anchorId))
   return anchorInView
-    ? insertIntoGridView(saved, workspaceId, target.anchorId, target.side)
-    : addToGridView(saved, workspaceId)
+    ? insertIntoGridView(base, workspaceId, target.anchorId, target.side)
+    : addToGridView(base, workspaceId)
 }
 
 /** True when the release landed on the grid, which then owns the drop (even a refused one). */
@@ -111,6 +113,13 @@ export function commitGridViewSidebarDrop(
       gridCellHost(workspaceId) ?? rowExecutionHostId ?? workspaceRowHost(workspaceId)
     const before = gridViewStore.getState()
     setGridViewColumns(next)
+    if (before.columns.length === 0 && hit.target) {
+      // A new view starts with the active workspace, on the host it is open on (as Add to View does).
+      setGridCellHost(
+        hit.target.anchorId,
+        useAppStore.getState().activeWorkspaceExecutionHostId ?? undefined
+      )
+    }
     setGridCellHost(workspaceId, executionHostId)
     // A refused open (blocked path, missing workspace) leaves the grid as it was.
     if (
