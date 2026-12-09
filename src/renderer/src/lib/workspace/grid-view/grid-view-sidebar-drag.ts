@@ -23,7 +23,10 @@ export type GridViewDropTarget = {
 /** Null when the point is outside the grid; a null target means over the grid but not droppable there. */
 type DropResolver = (x: number, y: number) => { target: GridViewDropTarget | null } | null
 
-const sidebarDragStore = createStore<{ pointer: SidebarDragPointer }>(() => ({ pointer: null }))
+// sourceId: the grid cell being moved by its header; null for a drag from the sidebar.
+const sidebarDragStore = createStore<{ pointer: SidebarDragPointer; sourceId: string | null }>(
+  () => ({ pointer: null, sourceId: null })
+)
 let resolveDrop: DropResolver | null = null
 
 export function subscribeGridViewSidebarDrag(
@@ -46,15 +49,22 @@ export function hasGridViewDropTarget(): boolean {
   return resolveDrop !== null
 }
 
-export function trackGridViewSidebarDrag(x: number, y: number): void {
-  sidebarDragStore.setState({ pointer: { x, y } })
+export function trackGridViewSidebarDrag(
+  x: number,
+  y: number,
+  sourceId: string | null = null
+): void {
+  sidebarDragStore.setState({ pointer: { x, y }, sourceId })
+}
+
+export function getGridViewDragSource(): string | null {
+  return sidebarDragStore.getState().sourceId
 }
 
 export function endGridViewSidebarDrag(): void {
-  sidebarDragStore.setState({ pointer: null })
+  sidebarDragStore.setState({ pointer: null, sourceId: null })
 }
 
-/** True when the release landed on the grid, which then owns the drop (even a refused one). */
 /** Beside the anchor cell; an anchor outside the view (focus mode elsewhere) just adds to the view. */
 function insertBesideOrAdd(
   target: GridViewDropTarget,
@@ -66,6 +76,7 @@ function insertBesideOrAdd(
     : addToGridView(target.columns, workspaceId)
 }
 
+/** True when the release landed on the grid, which then owns the drop (even a refused one). */
 export function commitGridViewSidebarDrop(
   x: number,
   y: number,

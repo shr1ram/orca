@@ -12,6 +12,7 @@ import {
   removeGridCell
 } from '@/lib/workspace/grid-view/grid-view-activation'
 import { cn } from '@/lib/class-names'
+import { useGridCellHeaderDrag } from './use-grid-cell-header-drag'
 
 export const GRID_VIEW_CELL_HEADER_PX = 28
 
@@ -59,6 +60,7 @@ export function GridViewCellChrome({
   const t = useTranslate()
   const title = useWorkspaceTitle(rect.workspaceId, path)
   const inGrid = mode === 'grid'
+  const startHeaderDrag = useGridCellHeaderDrag(rect.workspaceId)
   const highlighted = inGrid && isActive
   const box: React.CSSProperties = {
     left: percent(rect.left),
@@ -71,6 +73,7 @@ export function GridViewCellChrome({
       <div
         className={cn(
           'absolute flex items-center gap-1.5 border-b border-l border-border px-2 text-xs select-none',
+          inGrid && 'cursor-grab',
           highlighted || !inGrid
             ? 'bg-accent font-medium text-foreground'
             : 'bg-background text-muted-foreground'
@@ -78,7 +81,12 @@ export function GridViewCellChrome({
         style={{ ...box, height: GRID_VIEW_CELL_HEADER_PX }}
         data-grid-view-cell-header={rect.workspaceId}
         data-current={highlighted ? 'true' : undefined}
-        onPointerDown={() => activateGridCell(rect.workspaceId)}
+        onPointerDown={(event) => {
+          activateGridCell(rect.workspaceId)
+          if (inGrid) {
+            startHeaderDrag(event)
+          }
+        }}
         onDoubleClick={inGrid ? () => focusGridCell(rect.workspaceId) : undefined}
       >
         {number !== null ? (
