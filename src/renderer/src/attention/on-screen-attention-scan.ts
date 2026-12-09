@@ -3,6 +3,7 @@ import {
   resolveAutoAckTabTargets,
   type AutoAckTabTarget
 } from './agent-auto-ack-targets'
+import { gridViewStore } from '@/lib/workspace/grid-view/grid-view-core-store'
 import {
   captureAgentSubjectReads,
   sameStructuredReadTarget,
@@ -88,6 +89,7 @@ export function startOnScreenAttentionScan(
   let lastUnreadTerminalTabs: unknown = undefined
   let lastUnreadAgentCompletionPanes: unknown = undefined
   let lastFloatingPanelVisible = false
+  let lastGridView: unknown = undefined
   // The screen last read, or null when none has been read since the window or workspace left.
   let lastReadScreenKey: string | null = null
 
@@ -127,7 +129,8 @@ export function startOnScreenAttentionScan(
       s.acknowledgedAgentsByPaneKey === lastAcknowledged &&
       s.terminalLayoutsByTabId === lastLayouts &&
       s.unreadTerminalTabs === lastUnreadTerminalTabs &&
-      s.unreadAgentCompletionPanes === lastUnreadAgentCompletionPanes
+      s.unreadAgentCompletionPanes === lastUnreadAgentCompletionPanes &&
+      gridViewStore.getState() === lastGridView
     ) {
       return
     }
@@ -145,6 +148,7 @@ export function startOnScreenAttentionScan(
     lastLayouts = s.terminalLayoutsByTabId
     lastUnreadTerminalTabs = s.unreadTerminalTabs
     lastUnreadAgentCompletionPanes = s.unreadAgentCompletionPanes
+    lastGridView = gridViewStore.getState()
 
     // Why: tab-active only proxies "seen"; gate on window visible+focused so away-time transitions don't silently clear the bold signal.
     const workspaceIds = isOrcaWindowForegroundFocused() ? onScreenWorkspaceIds(s) : []
@@ -242,6 +246,8 @@ export function startOnScreenAttentionScan(
   maybeAck({ force: true })
   // Subscribe to all store changes; the ref-equality guard above skips unrelated updates.
   const unsubscribe = store.subscribe(() => maybeAck())
+  // The grid's cells are on screen too, and the grid lives outside the app store.
+  const unsubscribeGridView = gridViewStore.subscribe(() => maybeAck())
   const stopViews = env.subscribeStructuredViews((view) => maybeAck({ force: true, view }))
   const stopPresenceSignals = env.subscribePresenceSignals(
     () => maybeAck({ force: true }),
@@ -258,6 +264,7 @@ export function startOnScreenAttentionScan(
   return () => {
     presence.dispose()
     unsubscribe()
+    unsubscribeGridView()
     stopViews()
     stopPresenceSignals()
     setPresenceGated(true)
