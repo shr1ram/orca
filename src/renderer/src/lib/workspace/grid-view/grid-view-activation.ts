@@ -1,5 +1,8 @@
 import { useAppStore } from '@/store'
-import { activateAndRevealWorkspace } from '@/lib/workspace/activation/worktree-activation'
+import {
+  activateAndRevealWorkspace,
+  activateAndRevealWorkspaceWithOutcome
+} from '@/lib/workspace/activation/worktree-activation'
 import {
   gridViewNeighbour,
   gridViewWorkspaceIds,
@@ -79,10 +82,24 @@ export function focusGridViewForSidebarOpen(): void {
   enterGridViewFocus(activeWorkspaceId())
 }
 
+/** Back to the grid on its cell to return to, or the next cell that still opens when that one cannot. */
 export function backToGridView(): void {
   const returnTo = leaveGridViewFocus(activeWorkspaceId())
-  if (returnTo) {
-    activate(returnTo)
+  if (!returnTo) {
+    return
+  }
+  const candidates = [
+    returnTo,
+    ...gridViewWorkspaceIds(gridViewStore.getState().columns).filter((id) => id !== returnTo)
+  ]
+  for (const workspaceId of candidates) {
+    if (!('refused' in activateAndRevealWorkspaceWithOutcome(workspaceId))) {
+      return
+    }
+    removeWorkspaceFromGridView(workspaceId)
+    if (gridViewStore.getState().columns.length === 0) {
+      return
+    }
   }
 }
 

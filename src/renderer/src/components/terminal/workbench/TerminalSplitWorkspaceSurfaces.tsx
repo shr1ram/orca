@@ -15,6 +15,7 @@ import {
 } from '@/lib/workspace/grid-view/grid-view-store'
 import { GridViewDropLayer } from './GridViewDropLayer'
 import { useGridViewShortcuts } from './use-grid-view-shortcuts'
+import { useGridViewPruning } from './use-grid-view-pruning'
 import {
   layoutGridView,
   numberGridViewCells,
@@ -71,6 +72,7 @@ export function TerminalSplitWorkspaceSurfaces({
     workspaceSurfaces
   } = controller
   useGridViewShortcuts()
+  useGridViewPruning()
   const gridViewAvailable = useCanUseGridView()
   const gridHasCells = useGridViewColumns().length > 0
   useEffect(() => {

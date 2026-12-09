@@ -4,6 +4,7 @@ import type { WorktreeSliceGet, WorktreeSliceSet } from '../listing/worktree-sli
 import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../../../../shared/workspace/identity/floating-workspace-id'
 import { getTerminalActivationSpawnSuppression } from '../../../terminals/pty/terminal-activation-spawn-suppression'
 import { findKnownWorktreeById } from '../listing/detected-worktree-meta'
+import { pruneGridView } from '@/lib/workspace/grid-view/grid-view-core-store'
 import { buildWorktreePurgeState } from '../teardown/worktree-purge-state'
 import { locateTerminalTab } from '../../../terminals/ownership/terminal-tab-location'
 import {
@@ -149,6 +150,10 @@ export function createPurgeWorktreeTerminalState(
     if (purgeableWorktreeTargets.length === 0) {
       return
     }
+    const purgedIds = new Set(
+      purgeableWorktreeTargets.map((target) => (typeof target === 'string' ? target : target.id))
+    )
+    pruneGridView((workspaceId) => !purgedIds.has(workspaceId))
     const retireNotices = captureWorkspaceTerminalNoticeRemoval(
       get(),
       purgeableWorktreeTargets.map((target) => (typeof target === 'string' ? target : target.id))
