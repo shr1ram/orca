@@ -3,22 +3,43 @@ import { readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { GridViewScreen } from '../../shared/keybindings/grid-view-shortcuts'
 
-// The desktop grid view's saved layout. A file of its own, outside profile state and UI state, so no
-// runtime RPC, paired client, phone or settings sync ever reads it.
+// The desktop grid view's saved layout, one per Orca profile. A file of its own, outside profile state
+// and UI state, so no runtime RPC, paired client, phone or settings sync ever reads it.
 const GRID_VIEW_FILE = 'grid-view.json'
 const MAX_BYTES = 64 * 1024
 
+let profileDirectory: (() => string) | null = null
+
 function gridViewPath(): string {
+  return join(profileDirectory?.() ?? app.getPath('userData'), GRID_VIEW_FILE)
+}
+
+/** Earlier builds kept one file for every profile at the data root; the first profile to load takes it. */
+function legacySharedPath(): string {
   return join(app.getPath('userData'), GRID_VIEW_FILE)
 }
 
-async function readGridViewState(): Promise<string | null> {
+async function readBounded(path: string): Promise<string | null> {
   try {
-    const raw = await readFile(gridViewPath(), 'utf8')
+    const raw = await readFile(path, 'utf8')
     return raw.length <= MAX_BYTES ? raw : null
   } catch {
     return null
   }
+}
+
+async function readGridViewState(): Promise<string | null> {
+  const path = gridViewPath()
+  const own = await readBounded(path)
+  if (own !== null || path === legacySharedPath()) {
+    return own
+  }
+  const shared = await readBounded(legacySharedPath())
+  if (shared !== null) {
+    await writeGridViewState(shared)
+    await rm(legacySharedPath(), { force: true })
+  }
+  return shared
 }
 
 async function writeGridViewState(raw: unknown): Promise<void> {
@@ -28,7 +49,7 @@ async function writeGridViewState(raw: unknown): Promise<void> {
     return
   }
   if (typeof raw !== 'string' || raw.length > MAX_BYTES) {
-    return
+    throw new Error('grid view state is not a bounded string')
   }
   // Temp file + rename: a crash mid-write leaves the previous view, never half a file.
   const temp = `${path}.tmp`
@@ -37,7 +58,15 @@ async function writeGridViewState(raw: unknown): Promise<void> {
 }
 
 // Writes run one at a time in arrival order, each starting as soon as it arrives (no batching delay).
-let writes: Promise<void> = Promise.resolve()
+let writes: Promise<unknown> = Promise.resolve()
+
+/** Settles once every write that has arrived is on disk; quit waits for it. */
+export function gridViewWritesSettled(): Promise<void> {
+  return writes.then(
+    () => {},
+    () => {}
+  )
+}
 
 // What each window's grid shows, by renderer id, so shortcut routing can yield grid chords to it.
 const screens = new Map<number, GridViewScreen>()
@@ -46,7 +75,10 @@ export function getGridViewScreen(renderer: WebContents | null | undefined): Gri
   return (renderer && screens.get(renderer.id)) ?? 'none'
 }
 
-export function registerGridViewStateHandlers(): void {
+export function registerGridViewStateHandlers(store: {
+  getProfileStorageDirectory(): string
+}): void {
+  profileDirectory = () => store.getProfileStorageDirectory()
   ipcMain.handle('gridView:setScreen', (event, screen: unknown) => {
     const { id } = event.sender
     if (!screens.has(id)) {
@@ -55,10 +87,19 @@ export function registerGridViewStateHandlers(): void {
     screens.set(id, screen === 'grid' || screen === 'focus' ? screen : 'none')
   })
   ipcMain.handle('gridView:read', () => readGridViewState())
+  // Resolves true once this write (and every earlier one) is on disk.
   ipcMain.handle('gridView:write', (_event, raw: unknown) => {
-    writes = writes
-      .then(() => writeGridViewState(raw))
-      .catch((error: unknown) => console.warn('[grid-view] could not save the grid view', error))
-    return writes
+    const write = writes.then(
+      () => writeGridViewState(raw),
+      () => writeGridViewState(raw)
+    )
+    writes = write
+    return write.then(
+      () => true,
+      (error: unknown) => {
+        console.warn('[grid-view] could not save the grid view', error)
+        return false
+      }
+    )
   })
 }

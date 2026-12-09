@@ -50,12 +50,21 @@ gridViewStore.subscribe(() => {
   if (saveTimer) {
     clearTimeout(saveTimer)
   }
-  saveTimer = setTimeout(() => {
-    saveTimer = null
-    saveGridView(gridViewStore.getState())
-  }, SAVE_DEBOUNCE_MS)
+  saveTimer = setTimeout(flushGridViewSave, SAVE_DEBOUNCE_MS)
 })
+
+/** Sends a pending save now: after a move's pointer-up, and as the window unloads (quit waits for it). */
+export function flushGridViewSave(): void {
+  if (!saveTimer) {
+    return
+  }
+  clearTimeout(saveTimer)
+  saveTimer = null
+  saveGridView(gridViewStore.getState())
+}
+
 if (!isWebClient()) {
+  globalThis.addEventListener?.('pagehide', flushGridViewSave)
   void loadSavedGridView().then((saved) => {
     // A view built before the load answered wins over the saved one.
     if (saved && gridViewStore.getState() === CLOSED) {
