@@ -1,6 +1,5 @@
 import type { KeybindingDefinition } from './types'
 import { platformBindings } from './definitions-support'
-import { KEYBINDING_DEFINITIONS_GRID_VIEW } from './definitions-grid-view'
 
 const WINDOWS_LINUX_TOGGLE_BINDINGS = ['Mod+Shift+F11', 'Mod+Shift+J']
 
@@ -218,6 +217,5 @@ export const KEYBINDING_DEFINITION_CORE_4: readonly KeybindingDefinition[] = [
     conflictGroups: ['global', 'tabs', 'botItem'],
     searchKeywords: ['shortcut', 'bot', 'item', 'items', 'next', 'down'],
     defaultBindings: platformBindings(['Mod+Alt+ArrowDown'])
-  },
-  ...KEYBINDING_DEFINITIONS_GRID_VIEW
+  }
 ]

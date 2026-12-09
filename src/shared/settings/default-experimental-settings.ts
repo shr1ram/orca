@@ -14,11 +14,11 @@ export const DEFAULT_EXPERIMENTAL_SETTINGS = {
   experimentalAppRail: true,
   experimentalActivityCenter: true,
   experimentalEphemeralVms: false,
+  // On by default in this fork's own build; the toggle turns the grid view and its shortcuts off.
+  experimentalGridView: true,
   experimentalWslHosts: true,
   // Fresh profiles start past both one-shot WSL rollouts, so nothing in them reads as pre-rollout.
   experimentalWslHostsDefaultedOn: true,
   wslDriveLegacyGitRepoIds: [],
-  experimentalOrchestrationPanel: false,
-  // On by default in this fork's own build; the toggle turns the grid view and its shortcuts off.
-  experimentalGridView: true
+  experimentalOrchestrationPanel: false
 } satisfies Partial<GlobalSettings>
