@@ -44,6 +44,11 @@ import {
   isHexColor,
   publishTerminalViewAttributesAtAppStart
 } from './terminal-view-attributes-startup'
+import {
+  autoFitFontSizeFor,
+  DEFAULT_TERMINAL_AUTO_FIT,
+  setTerminalAutoFitConfig
+} from '@/lib/pane-manager/terminal-fit/terminal-auto-fit-font'
 
 export {
   composeActiveTerminalTheme,
@@ -124,6 +129,11 @@ export function applyTerminalAppearance(
     paddingY: settings.terminalPaddingY
   })
 
+  setTerminalAutoFitConfig({
+    enabled: settings.terminalAutoFitFont !== false,
+    minColumns: settings.terminalAutoFitMinColumns ?? DEFAULT_TERMINAL_AUTO_FIT.minColumns,
+    minFontSize: settings.terminalAutoFitMinFontSize ?? DEFAULT_TERMINAL_AUTO_FIT.minFontSize
+  })
   for (const pane of targetPane ? [targetPane] : manager.getPanes()) {
     // Why value-gated: writing options.theme rebuilds the palette, discarding TUI OSC 4/10/11/12 mutations; skip on no-op change.
     if (xtermTheme && !composedTerminalThemesEqual(pane.terminal.options.theme, xtermTheme)) {
@@ -149,7 +159,7 @@ export function applyTerminalAppearance(
     setTerminalCursorBlinkOption(pane.terminal, settings.terminalCursorBlink)
     const paneSize = getTerminalFontSizeOverride(pane.leafId)
     const metricOptions = {
-      fontSize: paneSize ?? settings.terminalFontSize,
+      fontSize: autoFitFontSizeFor(pane.terminal, paneSize ?? settings.terminalFontSize),
       fontFamily: buildFontFamily(pluginFontFamilyWhenLoaded(settings.terminalFontFamily)),
       fontWeight: terminalFontWeights.fontWeight,
       fontWeightBold: terminalFontWeights.fontWeightBold,
