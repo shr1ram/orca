@@ -22,6 +22,7 @@ import type { TerminalTab } from '../../../../../shared/workspace-layout/termina
 import type { ActivityTerminalPortalTarget } from '../../activity/terminal-portal/activity-terminal-portal'
 import type { TerminalParkingFoundation } from './use-terminal-parking-foundation'
 import { isUnboundRestoredTerminalTab } from './unbound-restored-terminal-tab'
+import { admitShownCellTerminals } from './shown-cell-terminal-admission'
 
 /** Terminal tabs that must mount immediately on workspace activation (visible terminal tabs, portals, or pending startups). */
 export function collectImmediateActivationTerminalTabIds(args: {
@@ -213,10 +214,24 @@ export function applyTerminalColdActivation(controller: TerminalParkingFoundatio
       })
     }
     mountedWorktreeIdsRef.current.add(renderedActiveWorktreeId)
-    // Grid cells beside the active workspace (a view restored after restart) mount with it.
+    // Grid cells beside the active workspace mount with it, each admitting its visible tabs now and
+    // deferring hidden ones by the same rules, so a restored grid does not mount every tab at once.
     for (const id of shownWorktreeIds) {
-      if (workspaceSurfaceIdSet.has(id)) {
-        mountedWorktreeIdsRef.current.add(id)
+      if (id !== renderedActiveWorktreeId && workspaceSurfaceIdSet.has(id)) {
+        admitShownCellTerminals({
+          worktreeId: id,
+          storeState,
+          terminalTabsOf: tabsByWorktree,
+          splitGroupsOf: groupsByWorktree,
+          rememberedTabOf: activeTabIdByWorktree,
+          activityTerminalPortals,
+          pendingStartupByTabId,
+          pairedRuntimeParkingEnvironmentIds,
+          parkingEnabled: coldActivationDeferralEnabled,
+          mountedWorktreeIds: mountedWorktreeIdsRef.current,
+          restrictions: backgroundMountTabIdsByWorktreeRef.current,
+          deferredMountTabIdsByWorktree: activationDeferredMountTabIdsByWorktreeRef.current
+        })
       }
     }
   } else {

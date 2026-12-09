@@ -88,6 +88,14 @@ export function useTerminalWorkspaceProjection(controller: TerminalWorkspaceStor
     ensureWorktreeRootGroup(activeWorktreeId)
   }, [activeWorktreeId, ensureWorktreeRootGroup])
 
+  // Grid cells beside it need a root group too, or a restored cell without a saved layout draws nothing.
+  const shownCellsKey = shownWorkspaceIds.join('\n')
+  useEffect(() => {
+    for (const workspaceId of shownCellsKey ? shownCellsKey.split('\n') : []) {
+      ensureWorktreeRootGroup(workspaceId)
+    }
+  }, [shownCellsKey, ensureWorktreeRootGroup])
+
   const worktreeFiles = useWorktreeFiles(openFiles, renderedActiveWorktreeId)
   const worktreeBrowserTabs = activeWorktreeBrowserTabs ?? []
   // Before host layout arrives, paired clients may own browser pages absent on host; include them so they remain closable.
