@@ -1,5 +1,6 @@
 import { createStore } from 'zustand/vanilla'
 import { gridViewWorkspaceIds, type GridViewColumns } from './grid-view-layout'
+import type { ExecutionHostId } from '../../../../../shared/execution-host/execution-host'
 
 // No app-store import: the store's own slices (attention) read what the grid shows.
 
@@ -10,10 +11,17 @@ export type GridViewState = {
   focused: boolean
   /** The cell to return to when focus mode left the grid for a workspace outside it. */
   returnWorkspaceId: string | null
+  /** The execution host each cell was opened on, so host twins open the chosen one; absent = default. */
+  hostByWorkspaceId: Readonly<Record<string, ExecutionHostId>>
 }
 
 const EMPTY: GridViewColumns = []
-export const CLOSED: GridViewState = { columns: EMPTY, focused: false, returnWorkspaceId: null }
+export const CLOSED: GridViewState = {
+  columns: EMPTY,
+  focused: false,
+  returnWorkspaceId: null,
+  hostByWorkspaceId: {}
+}
 
 export const gridViewStore = createStore<GridViewState>(() => CLOSED)
 
@@ -61,6 +69,21 @@ export function pruneGridView(isLive: (workspaceId: string) => boolean): void {
     returnWorkspaceId:
       state.returnWorkspaceId !== null && isLive(state.returnWorkspaceId)
         ? state.returnWorkspaceId
-        : null
+        : null,
+    hostByWorkspaceId: keepHosts(state.hostByWorkspaceId, columns)
   })
+}
+
+/** Host entries for the cells still in `columns`. */
+export function keepHosts(
+  hosts: Readonly<Record<string, ExecutionHostId>>,
+  columns: GridViewColumns
+): Record<string, ExecutionHostId> {
+  const ids = new Set(gridViewWorkspaceIds(columns))
+  return Object.fromEntries(Object.entries(hosts).filter(([id]) => ids.has(id)))
+}
+
+/** The host a cell was opened on, when it was not the default one. */
+export function gridCellHost(workspaceId: string): ExecutionHostId | undefined {
+  return gridViewStore.getState().hostByWorkspaceId[workspaceId]
 }

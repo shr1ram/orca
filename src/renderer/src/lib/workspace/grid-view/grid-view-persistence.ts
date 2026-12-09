@@ -3,11 +3,16 @@ import {
   GRID_VIEW_MAX_COLUMNS,
   type GridViewColumns
 } from './grid-view-layout'
+import {
+  normalizeExecutionHostId,
+  type ExecutionHostId
+} from '../../../../../shared/execution-host/execution-host'
 
 export type GridViewSnapshot = {
   columns: GridViewColumns
   focused: boolean
   returnWorkspaceId: string | null
+  hostByWorkspaceId: Readonly<Record<string, ExecutionHostId>>
 }
 
 // Legacy localStorage key, migrated to the main-process file once (see loadSavedGridView).
@@ -17,7 +22,8 @@ export function serializeGridView(snapshot: GridViewSnapshot): string {
   return JSON.stringify({
     columns: snapshot.columns,
     focused: snapshot.focused,
-    returnWorkspaceId: snapshot.returnWorkspaceId
+    returnWorkspaceId: snapshot.returnWorkspaceId,
+    hostByWorkspaceId: snapshot.hostByWorkspaceId
   })
 }
 
@@ -35,7 +41,12 @@ export function parseGridView(raw: string | null): GridViewSnapshot | null {
   if (typeof value !== 'object' || value === null || !('columns' in value)) {
     return null
   }
-  const record: { columns?: unknown; focused?: unknown; returnWorkspaceId?: unknown } = value
+  const record: {
+    columns?: unknown
+    focused?: unknown
+    returnWorkspaceId?: unknown
+    hostByWorkspaceId?: unknown
+  } = value
   if (!Array.isArray(record.columns)) {
     return null
   }
@@ -65,7 +76,16 @@ export function parseGridView(raw: string | null): GridViewSnapshot | null {
     typeof record.returnWorkspaceId === 'string' && seen.has(record.returnWorkspaceId)
       ? record.returnWorkspaceId
       : null
-  return { columns, focused: record.focused === true, returnWorkspaceId }
+  const hostByWorkspaceId: Record<string, ExecutionHostId> = {}
+  if (typeof record.hostByWorkspaceId === 'object' && record.hostByWorkspaceId !== null) {
+    for (const [id, host] of Object.entries(record.hostByWorkspaceId)) {
+      const hostId = typeof host === 'string' ? normalizeExecutionHostId(host) : null
+      if (hostId && seen.has(id)) {
+        hostByWorkspaceId[id] = hostId
+      }
+    }
+  }
+  return { columns, focused: record.focused === true, returnWorkspaceId, hostByWorkspaceId }
 }
 
 function gridViewStateApi(): NonNullable<typeof window.api.gridViewState> | null {

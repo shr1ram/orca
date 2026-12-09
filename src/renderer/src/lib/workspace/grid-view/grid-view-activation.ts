@@ -16,14 +16,22 @@ import {
   leaveGridViewFocus,
   removeWorkspaceFromGridView
 } from './grid-view-store'
+import { gridCellHost } from './grid-view-core-store'
+import type { ExecutionHostId } from '../../../../../shared/execution-host/execution-host'
 
 function activeWorkspaceId(): string | null {
   return useAppStore.getState().activeWorktreeId
 }
 
+/** Opens a cell on the host it was added from, so a host twin opens the chosen copy. */
+function revealOptions(workspaceId: string): { executionHostId: ExecutionHostId } | undefined {
+  const executionHostId = gridCellHost(workspaceId)
+  return executionHostId ? { executionHostId } : undefined
+}
+
 function activate(workspaceId: string): void {
   if (activeWorkspaceId() !== workspaceId) {
-    activateAndRevealWorkspace(workspaceId)
+    activateAndRevealWorkspace(workspaceId, revealOptions(workspaceId))
   }
 }
 
@@ -34,7 +42,7 @@ export function activateGridCell(workspaceId: string): void {
     return
   }
   if (getShownWorkspaceIds(gridViewStore.getState(), activeWorktreeId).includes(workspaceId)) {
-    activateAndRevealWorkspace(workspaceId)
+    activateAndRevealWorkspace(workspaceId, revealOptions(workspaceId))
   }
 }
 
@@ -93,7 +101,9 @@ export function backToGridView(): void {
     ...gridViewWorkspaceIds(gridViewStore.getState().columns).filter((id) => id !== returnTo)
   ]
   for (const workspaceId of candidates) {
-    if (!('refused' in activateAndRevealWorkspaceWithOutcome(workspaceId))) {
+    if (
+      !('refused' in activateAndRevealWorkspaceWithOutcome(workspaceId, revealOptions(workspaceId)))
+    ) {
       return
     }
     removeWorkspaceFromGridView(workspaceId)
