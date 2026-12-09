@@ -1,6 +1,7 @@
 import {
   GRID_VIEW_MAX_CELLS_PER_COLUMN,
   GRID_VIEW_MAX_COLUMNS,
+  gridViewWorkspaceIds,
   type GridViewColumns
 } from './grid-view-layout'
 import {
@@ -109,25 +110,42 @@ function readLegacyGridView(): GridViewSnapshot | null {
   }
 }
 
-/**
- * The view saved by the desktop's main process; null off desktop. A localStorage view moves there
- * first, and its key is removed only once main confirms the write, so a crash mid-move loses neither.
- */
+/** The view this profile saved, through the desktop's main process; null off desktop. */
 export async function loadSavedGridView(): Promise<GridViewSnapshot | null> {
+  const api = gridViewStateApi()
+  return api ? parseGridView(await api.read().catch(() => null)) : null
+}
+
+/**
+ * Earlier builds kept one grid for every profile (a file at the data root, before that localStorage).
+ * A profile without its own takes one only when every cell is one of its workspaces, so another
+ * profile's grid stays for that profile. The source is removed only once main has this profile's copy
+ * on disk, both in main's write chain, which quit waits for.
+ */
+export async function adoptLegacyGridView(
+  isOwnWorkspace: (workspaceId: string) => boolean
+): Promise<GridViewSnapshot | null> {
   const api = gridViewStateApi()
   if (!api) {
     return null
   }
-  const legacy = readLegacyGridView()
-  const saved = parseGridView(await api.read().catch(() => null))
-  if (saved) {
-    forgetLegacyGridView()
-    return saved
+  const sources = [
+    {
+      snapshot: parseGridView(await api.readLegacy().catch(() => null)),
+      forget: () => api.forgetLegacy().catch(() => false)
+    },
+    { snapshot: readLegacyGridView(), forget: async () => forgetLegacyGridView() }
+  ]
+  for (const { snapshot, forget } of sources) {
+    if (snapshot && gridViewWorkspaceIds(snapshot.columns).every(isOwnWorkspace)) {
+      if (!(await api.write(serializeGridView(snapshot)).catch(() => false))) {
+        return null
+      }
+      await forget()
+      return snapshot
+    }
   }
-  if (legacy && (await api.write(serializeGridView(legacy)).catch(() => false))) {
-    forgetLegacyGridView()
-  }
-  return legacy
+  return null
 }
 
 export function saveGridView(snapshot: GridViewSnapshot): void {

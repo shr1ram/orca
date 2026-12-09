@@ -5,6 +5,7 @@ import {
   gridViewHydrationStore,
   pruneGridView
 } from '@/lib/workspace/grid-view/grid-view-core-store'
+import { adoptLegacyGridViewIfNone } from '@/lib/workspace/grid-view/grid-view-store'
 import { isWorktreeRetiredByRemoval } from '../../../../../shared/worktree/removal/removal-visibility'
 
 // Once per window: later, a cell missing from the catalog may only be on a host that went offline.
@@ -26,10 +27,11 @@ export function useGridViewPruning(): void {
       return
     }
     reconciledAfterHydration = true
-    const state = useAppStore.getState()
-    pruneGridView((workspaceId) => {
-      const workspace = state.getKnownWorktreeById(workspaceId)
+    const isOwnWorkspace = (workspaceId: string): boolean => {
+      const workspace = useAppStore.getState().getKnownWorktreeById(workspaceId)
       return workspace !== undefined && !isWorktreeRetiredByRemoval(workspace)
-    })
+    }
+    // A profile with no grid of its own may take an older build's shared one, if its cells are this profile's.
+    void adoptLegacyGridViewIfNone(isOwnWorkspace).then(() => pruneGridView(isOwnWorkspace))
   }, [catalogAuthoritative, gridLoaded])
 }

@@ -7,7 +7,7 @@ import {
   removeFromGridView,
   type GridViewColumns
 } from './grid-view-layout'
-import { loadSavedGridView, saveGridView } from './grid-view-persistence'
+import { adoptLegacyGridView, loadSavedGridView, saveGridView } from './grid-view-persistence'
 import {
   CLOSED,
   getShownWorkspaceIds,
@@ -45,6 +45,7 @@ export function useCanUseGridView(): boolean {
 // workspace is gone are skipped when drawn. Nothing is saved until that load settles.
 const SAVE_DEBOUNCE_MS = 100
 let hydrated = false
+let hadOwnGridView = false
 let saveTimer: ReturnType<typeof setTimeout> | null = null
 gridViewStore.subscribe(() => {
   if (!hydrated) {
@@ -73,6 +74,7 @@ if (!isWebClient()) {
     if (saved && gridViewStore.getState() === CLOSED) {
       gridViewStore.setState(saved, true)
     }
+    hadOwnGridView = saved !== null
     hydrated = true
     gridViewHydrationStore.setState({ hydrated: true })
     // Only a view built before the load answered differs from the file; an unchanged one is not rewritten.
@@ -227,4 +229,18 @@ export function useShownWorkspaceIds(activeWorkspaceId: string | null): Readonly
     () => new Set(getShownWorkspaceIds(state, activeWorkspaceId)),
     [state, activeWorkspaceId]
   )
+}
+
+/** Once loaded and the catalog is authoritative: a profile without its own grid may adopt an older shared one. */
+export async function adoptLegacyGridViewIfNone(
+  isOwnWorkspace: (workspaceId: string) => boolean
+): Promise<void> {
+  if (!hydrated || hadOwnGridView || gridViewStore.getState() !== CLOSED) {
+    return
+  }
+  const adopted = await adoptLegacyGridView(isOwnWorkspace)
+  if (adopted && gridViewStore.getState() === CLOSED) {
+    hadOwnGridView = true
+    gridViewStore.setState(adopted, true)
+  }
 }
