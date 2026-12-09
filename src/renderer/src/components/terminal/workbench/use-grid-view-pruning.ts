@@ -1,31 +1,28 @@
 import { useEffect } from 'react'
 import { useAppStore } from '@/store'
-import { useGridViewColumns } from '@/lib/workspace/grid-view/grid-view-store'
 import { pruneGridView } from '@/lib/workspace/grid-view/grid-view-core-store'
-import { gridViewWorkspaceIds } from '@/lib/workspace/grid-view/grid-view-layout'
 import { isWorktreeRetiredByRemoval } from '../../../../../shared/worktree/removal/removal-visibility'
 
+// Once per window: later, a cell missing from the catalog may only be on a host that went offline.
+let reconciledAfterHydration = false
+
 /**
- * Once Orca's first authoritative listing has settled, cells whose workspace it no longer knows (moved,
- * rekeyed by a WSL path change, or removed while Orca was closed) leave the view.
+ * When Orca's first complete, authoritative listing settles (every repo and host answered), cells it
+ * does not know (moved, rekeyed by a WSL path change, removed while Orca was closed) leave the view.
+ * Offline or slow hosts, an unstarted WSL or a hydrating profile hold that listing back, so their cells
+ * stay; after it, only explicit removals (the terminal-state purge) drop cells.
  */
 export function useGridViewPruning(): void {
-  const columns = useGridViewColumns()
-  const missing = useAppStore((state) => {
-    if (!state.hasHydratedWorktreePurge) {
-      return ''
-    }
-    return gridViewWorkspaceIds(columns)
-      .filter((workspaceId) => {
-        const workspace = state.getKnownWorktreeById(workspaceId)
-        return !workspace || isWorktreeRetiredByRemoval(workspace)
-      })
-      .join('\n')
-  })
+  const hydrated = useAppStore((state) => state.hasHydratedWorktreePurge)
   useEffect(() => {
-    if (missing) {
-      const gone = new Set(missing.split('\n'))
-      pruneGridView((workspaceId) => !gone.has(workspaceId))
+    if (!hydrated || reconciledAfterHydration) {
+      return
     }
-  }, [missing])
+    reconciledAfterHydration = true
+    const state = useAppStore.getState()
+    pruneGridView((workspaceId) => {
+      const workspace = state.getKnownWorktreeById(workspaceId)
+      return workspace !== undefined && !isWorktreeRetiredByRemoval(workspace)
+    })
+  }, [hydrated])
 }
