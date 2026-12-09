@@ -1,6 +1,7 @@
 import type React from 'react'
 import { useOptionalShortcutLabel } from '@/lib/keyboard/useShortcutLabel'
 import { withShortcutHint } from '@/lib/keyboard/with-shortcut-hint'
+import { useAppStore } from '@/store'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useWorktreeMap } from '@/store/slices/worktrees/listing/use-worktree-catalog'
 import type { GridViewCellRect } from '@/lib/workspace/grid-view/grid-view-layout'
@@ -14,6 +15,8 @@ import {
   removeGridCell
 } from '@/lib/workspace/grid-view/grid-view-activation'
 import { cn } from '@/lib/class-names'
+import { parseWorkspaceKey } from '../../../../../shared/workspace/identity/workspace-scope'
+import { selectFolderWorkspaces } from '@/store/workspaces/catalog/workspace-record-fields'
 import { useGridCellHeaderDrag } from './use-grid-cell-header-drag'
 import { focusActiveGridCell } from './focus-active-grid-cell'
 
@@ -44,6 +47,24 @@ function useWorkspaceTitle(workspaceId: string, path: string): string {
     'repos',
     (repos) => repos.find((repo) => repo.id === worktree?.repoId)?.displayName
   )
+  // A folder workspace is named in its project's own rows: "Project · name".
+  const folderTitle = useAppStore((state) => {
+    const scope = parseWorkspaceKey(workspaceId)
+    if (scope?.type !== 'folder') {
+      return null
+    }
+    const folder = selectFolderWorkspaces(state)?.find(
+      (entry) => entry.id === scope.folderWorkspaceId
+    )
+    if (!folder) {
+      return null
+    }
+    const project = state.projectGroups?.find((group) => group.id === folder.projectGroupId)
+    return [project?.name, folder.name].filter(Boolean).join(' · ')
+  })
+  if (folderTitle) {
+    return folderTitle
+  }
   if (!worktree) {
     return path.split(/[\\/]/).findLast(Boolean) ?? path
   }
@@ -72,8 +93,8 @@ export function GridViewCellChrome({
   const startHeaderDrag = useGridCellHeaderDrag(rect.workspaceId)
   const highlighted = inGrid && isActive
   const backShortcut = useOptionalShortcutLabel('gridView.toggleFocus')
-  const sidebarOpen = useAppStore((state) => state.sidebarOpen)
-  const rightSidebarOpen = useAppStore((state) => state.rightSidebarOpen)
+  const sidebarOpen = useAppStoreKey('sidebarOpen')
+  const rightSidebarOpen = useAppStoreKey('rightSidebarOpen')
   const titleBarRow = rect.top === 0
   const atLeftEdge = rect.left === 0
   const atRightEdge = Math.abs(rect.left + rect.width - 1) < 1e-6

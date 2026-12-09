@@ -1,3 +1,4 @@
+import { folderWorkspaceKey } from '../../../../../shared/workspace/identity/workspace-scope'
 import { createStore } from 'zustand/vanilla'
 import { activateAndRevealWorkspace } from '@/lib/workspace/activation/worktree-activation'
 import { resumeEphemeralVmWorkspace } from '@/lib/workspace/activation/sidebar-worktree-activation'
@@ -14,7 +15,10 @@ import {
   type ExecutionHostId
 } from '../../../../../shared/execution-host/execution-host'
 import { useAppStore } from '@/store'
-import { selectWorktreesByRepo } from '@/store/workspaces/catalog/workspace-record-fields'
+import {
+  selectFolderWorkspaces,
+  selectWorktreesByRepo
+} from '@/store/workspaces/catalog/workspace-record-fields'
 
 // Bridge from the sidebar's pointer drag (not HTML5 drag) to the grid's drop layer.
 type SidebarDragPointer = { x: number; y: number } | null
@@ -124,4 +128,38 @@ function workspaceRowHost(workspaceId: string): ExecutionHostId | undefined {
 export function dropProjectIntoGridView(repoId: string, x: number, y: number): boolean {
   const worktrees = selectWorktreesByRepo(useAppStore.getState())[repoId] ?? []
   return commitGridViewSidebarDrop(x, y, worktrees.length === 1 ? [worktrees[0]!.id] : [])
+}
+
+/** A folder project's only workspace, or null when it has none or several. */
+export function onlyFolderWorkspaceKeyOfProjectGroup(
+  state: {
+    folderWorkspaces?: readonly { id: string; projectGroupId: string; isArchived: boolean }[]
+  },
+  projectGroupId: string
+): string | null {
+  const members = (selectFolderWorkspaces(state) ?? []).filter(
+    (workspace) => workspace.projectGroupId === projectGroupId && !workspace.isArchived
+  )
+  return members.length === 1 ? folderWorkspaceKey(members[0]!.id) : null
+}
+
+/** A dragged folder project header adds its workspace when it has exactly one; true when released over the grid. */
+export function dropProjectGroupIntoGridView(
+  projectGroupId: string,
+  x: number,
+  y: number
+): boolean {
+  const workspaceKey = onlyFolderWorkspaceKeyOfProjectGroup(useAppStore.getState(), projectGroupId)
+  return commitGridViewSidebarDrop(x, y, workspaceKey ? [workspaceKey] : [])
+}
+
+/** The folder project header drag's grid hooks: follow the pointer, and drop when released over the grid. */
+export const gridViewProjectGroupDrag = {
+  track: (event: { clientX: number; clientY: number }): void =>
+    trackGridViewSidebarDrag(event.clientX, event.clientY),
+  drop: (
+    session: { promoted: boolean; groupId: string },
+    event: { clientX: number; clientY: number }
+  ): boolean =>
+    session.promoted && dropProjectGroupIntoGridView(session.groupId, event.clientX, event.clientY)
 }
