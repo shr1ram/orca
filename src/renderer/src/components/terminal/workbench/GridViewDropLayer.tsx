@@ -3,11 +3,13 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   addToGridView,
   gridViewDropSides,
+  removeFromGridView,
   type GridViewCellRect,
   type GridViewColumns,
   type GridViewDropSide
 } from '@/lib/workspace/grid-view/grid-view-layout'
 import {
+  getGridViewDragSource,
   registerGridViewDropResolver,
   subscribeGridViewSidebarDrag,
   type GridViewDropTarget
@@ -77,13 +79,19 @@ export function GridViewDropLayer({
           fy >= cell.top &&
           fy <= cell.top + cell.height
       )
-      const side = rect
-        ? nearestSide(
-            (fx - rect.left) / rect.width,
-            (fy - rect.top) / rect.height,
-            dropSidesFor(columns, rect.workspaceId)
-          )
-        : null
+      // A cell moved by its header can't drop on itself; its own slot is free for the others.
+      const sourceId = getGridViewDragSource()
+      const side =
+        rect && rect.workspaceId !== sourceId
+          ? nearestSide(
+              (fx - rect.left) / rect.width,
+              (fy - rect.top) / rect.height,
+              dropSidesFor(
+                sourceId ? removeFromGridView(columns, sourceId) : columns,
+                rect.workspaceId
+              )
+            )
+          : null
       return { target: rect && side ? { columns, anchorId: rect.workspaceId, side } : null }
     },
     [columns, rects]
