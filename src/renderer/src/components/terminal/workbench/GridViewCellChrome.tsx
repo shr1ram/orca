@@ -185,9 +185,18 @@ export function GridViewCellChrome({
             {t('gridView.cell.back', 'Back to view')}
           </Button>
         )}
-        {/* Clear of the floating right-sidebar toggle and window controls, as the top tab strip is. */}
-        {titleBarRow && atRightEdge && !rightSidebarOpen ? (
-          <div className="w-[calc(32px+var(--window-controls-width,0px))] shrink-0 self-stretch" />
+        {/* Clear of the window controls (custom chrome on Windows/Linux) and, when it shows, the floating
+            right-sidebar toggle. The grid hides the sidebar whatever its setting, so only focus mode with it
+            open leaves this corner to the sidebar. */}
+        {titleBarRow && atRightEdge && (inGrid || !rightSidebarOpen) ? (
+          <div
+            className={cn(
+              'shrink-0 self-stretch',
+              rightSidebarOpen
+                ? 'w-(--window-controls-width,0px)'
+                : 'w-[calc(32px+var(--window-controls-width,0px))]'
+            )}
+          />
         ) : null}
       </div>
       {highlighted ? (
