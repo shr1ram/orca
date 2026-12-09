@@ -1,42 +1,81 @@
 import { describe, expect, it } from 'vitest'
-import { chooseAutoFitFontSize } from './terminal-auto-fit-font'
+import {
+  applyTerminalAutoFitFont,
+  autoFitFontSizeFor,
+  setTerminalAutoFitConfig,
+  setTerminalAutoFitPaused
+} from './terminal-auto-fit-font'
 
-const limits = { minColumns: 80, minFontSize: 9 }
-// A pane `width` font-size-units wide shows width / size columns (cell width proportional to size).
-const colsFor = (width: number, size: number): number => Math.floor(width / size)
+setTerminalAutoFitConfig({ enabled: true, minColumns: 80, minFontSize: 9 })
 
-/** Applies the rule until it stops changing, as repeated fits would. */
-function settle(width: number, base: number, start: number): number[] {
-  const sizes = [start]
-  for (let i = 0; i < 6; i += 1) {
-    const current = sizes.at(-1)!
-    const next = chooseAutoFitFontSize({ ...limits, base, current, cols: colsFor(width, current) })
-    if (next === current) {
-      return sizes
+/** A pane whose cell width is a whole number of pixels per font size, as xterm measures it. */
+function fakePane(cellWidthBySize: Record<number, number>, base: number) {
+  const pane = {
+    terminal: { options: { fontSize: base } },
+    container: { clientWidth: 0 },
+    fitAddon: {
+      proposeDimensions: (): { cols: number; rows: number } | undefined => {
+        const cell = cellWidthBySize[pane.terminal.options.fontSize]
+        return cell ? { cols: Math.floor(pane.container.clientWidth / cell), rows: 24 } : undefined
+      }
     }
-    sizes.push(next)
   }
-  return sizes
+  return {
+    pane,
+    /** Appearance writing the user's size, as on settings change. */
+    setUserSize(size: number) {
+      pane.terminal.options.fontSize = autoFitFontSizeFor(pane.terminal, size)
+    },
+    /** Repeated fits at one width, returning the font size after each. */
+    fits(width: number, count = 4): number[] {
+      pane.container.clientWidth = width
+      return Array.from({ length: count }, () => {
+        applyTerminalAutoFitFont(pane)
+        return pane.terminal.options.fontSize
+      })
+    },
+    cols: () => pane.fitAddon.proposeDimensions()?.cols ?? 0
+  }
 }
 
+// Whole-pixel cell widths, including the jumps the reviews replayed (12 px → 7, 11 px → 6).
+const CELLS = { 9: 5, 10: 6, 11: 6, 12: 7, 13: 8, 14: 8 }
+
 describe('terminal auto-fit font size', () => {
-  it('keeps the base size when the pane already shows the minimum columns', () => {
-    expect(settle(14 * 120, 14, 14)).toEqual([14])
-  })
-
-  it('shrinks in one step to whole px that show the minimum columns, never below the floor', () => {
-    expect(settle(14 * 60, 14, 14)).toEqual([14, 10])
-    expect(colsFor(14 * 60, 10)).toBeGreaterThanOrEqual(80)
-    expect(settle(14 * 30, 14, 14)).toEqual([14, 9])
-  })
-
-  it('grows back to the base size once there is room, and settles at every width', () => {
-    expect(settle(14 * 120, 14, 9)).toEqual([9, 14])
-    for (let width = 400; width <= 1600; width += 7) {
-      const sizes = settle(width, 14, 14)
-      // At most one change from any start: no flip-flop near the threshold.
-      expect(sizes.length).toBeLessThanOrEqual(2)
-      expect(settle(width, 14, sizes.at(-1)!)).toHaveLength(1)
+  it('settles at a fixed width instead of flipping between two sizes', () => {
+    // Codex replay: 540 px at 12 px shows 77 columns, at 11 px 90; the old estimate flipped 12 ↔ 11.
+    const codex = fakePane(CELLS, 12)
+    expect(codex.fits(540)).toEqual([11, 11, 11, 11])
+    expect(codex.cols()).toBeGreaterThanOrEqual(80)
+    // agy replay: 629 px, 13 px → 78 columns, 12 px → 89; the old estimate flipped 13 ↔ 12.
+    const agy = fakePane(CELLS, 14)
+    expect(agy.fits(629)).toEqual([12, 12, 12, 12])
+    for (let width = 400; width <= 1400; width += 3) {
+      const sizes = fakePane(CELLS, 14).fits(width, 6)
+      expect(new Set(sizes.slice(1)).size).toBe(1)
     }
+  })
+
+  it('grows back to the largest size that really fits when the pane widens', () => {
+    const terminal = fakePane(CELLS, 14)
+    expect(terminal.fits(450, 1)).toEqual([9])
+    expect(terminal.fits(600, 2)).toEqual([12, 12])
+    expect(terminal.fits(1200, 2)).toEqual([14, 14])
+  })
+
+  it('keeps a new user size equal to the fitted one as the base', () => {
+    // From the Codex review: base 10 fitted down to 9, then the user sets 9; widening must stay at 9.
+    const terminal = fakePane(CELLS, 10)
+    expect(terminal.fits(420, 1)).toEqual([9])
+    terminal.setUserSize(9)
+    expect(terminal.fits(1200, 2)).toEqual([9, 9])
+  })
+
+  it('leaves a zoomed pane at the size the user picked', () => {
+    const terminal = fakePane(CELLS, 14)
+    expect(terminal.fits(450, 1)).toEqual([9])
+    setTerminalAutoFitPaused(terminal.pane.terminal, true)
+    terminal.setUserSize(10)
+    expect(terminal.fits(450, 2)).toEqual([10, 10])
   })
 })
