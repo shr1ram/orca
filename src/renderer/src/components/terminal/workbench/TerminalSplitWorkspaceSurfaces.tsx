@@ -173,9 +173,16 @@ export function TerminalSplitWorkspaceSurfaces({
           isActive={rect.workspaceId === renderedActiveWorktreeId}
         />
       ))}
-      {chatsShown && renderedActiveWorktreeId && gridViewAvailable && !focusMode ? (
+      {chatsShown && renderedActiveWorktreeId && gridViewAvailable ? (
         <GridViewDropLayer
-          columns={cells.rects.length > 0 ? cells.columns : [[renderedActiveWorktreeId]]}
+          // Focus mode drops go into the whole view; with no view, the active workspace is the one cell.
+          columns={
+            focusMode
+              ? gridState.columns
+              : cells.rects.length > 0
+                ? cells.columns
+                : [[renderedActiveWorktreeId]]
+          }
           rects={
             cells.rects.length > 0 ? cells.rects : layoutGridView([[renderedActiveWorktreeId]])
           }
