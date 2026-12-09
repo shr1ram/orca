@@ -23,6 +23,8 @@ import { sendResolvedWindowShortcutAction } from './main-window-shortcut-actions
 import { isMacAppPasteInput } from '../editing/mac-app-paste-input'
 import { sendAppMenuPasteRequest } from '../editing/app-menu-paste-request'
 import { dictationShortcutMode } from '../../../shared/speech/dictation/dictation-shortcut-mode'
+import { matchGridViewShortcut } from '../../../shared/keybindings/grid-view-shortcuts'
+import { getGridViewScreen } from '../../ipc/grid-view-state'
 import {
   textInputOwnsComposition,
   type TextShortcutInput
@@ -231,6 +233,19 @@ export function installMainWindowShortcutRouting(args: {
       !input.shift &&
       (process.platform === 'darwin' ? !input.control : !input.meta) &&
       (input.code === 'KeyB' || keyTokenFromInput(input, process.platform) === 'K')
+    ) {
+      return
+    }
+
+    // The grid's chords reach its renderer handler, ahead of worktree history while the grid shows.
+    if (
+      matchGridViewShortcut(
+        getGridViewScreen(mainWindow.webContents),
+        input,
+        process.platform,
+        keybindings,
+        terminalShortcutContext
+      )
     ) {
       return
     }

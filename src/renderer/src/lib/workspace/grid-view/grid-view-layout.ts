@@ -104,3 +104,37 @@ export function numberGridViewCells(rects: readonly GridViewCellRect[]): Map<str
   const ordered = [...rects].sort((a, b) => Math.round((a.top - b.top) * 1e6) || a.left - b.left)
   return new Map(ordered.map((rect, index) => [rect.workspaceId, index + 1]))
 }
+
+/**
+ * The cell beside one: up/down within its column; left/right the next column's cell nearest its
+ * vertical centre (the upper one on a tie). Null at an edge.
+ */
+export function gridViewNeighbour(
+  columns: GridViewColumns,
+  workspaceId: string,
+  direction: 'left' | 'right' | 'up' | 'down'
+): string | null {
+  const columnIndex = columns.findIndex((column) => column.includes(workspaceId))
+  if (columnIndex === -1) {
+    return null
+  }
+  const column = columns[columnIndex]
+  const row = column.indexOf(workspaceId)
+  if (direction === 'up' || direction === 'down') {
+    return column[direction === 'up' ? row - 1 : row + 1] ?? null
+  }
+  const next = columns[direction === 'left' ? columnIndex - 1 : columnIndex + 1]
+  if (!next) {
+    return null
+  }
+  const centre = (row + 0.5) / column.length
+  let best = 0
+  for (let i = 1; i < next.length; i += 1) {
+    if (
+      Math.abs((i + 0.5) / next.length - centre) < Math.abs((best + 0.5) / next.length - centre)
+    ) {
+      best = i
+    }
+  }
+  return next[best]
+}

@@ -1,6 +1,11 @@
 import { useAppStore } from '@/store'
 import { activateAndRevealWorkspace } from '@/lib/workspace/activation/worktree-activation'
-import { gridViewWorkspaceIds, layoutGridView, numberGridViewCells } from './grid-view-layout'
+import {
+  gridViewNeighbour,
+  gridViewWorkspaceIds,
+  layoutGridView,
+  numberGridViewCells
+} from './grid-view-layout'
 import {
   enterGridViewFocus,
   getShownWorkspaceIds,
@@ -36,15 +41,37 @@ export function focusGridCell(workspaceId: string): void {
   enterGridViewFocus(workspaceId)
 }
 
-/** ⌥⌘1–9: cell numbers as shown in the headers; false when there is no such cell. */
-export function focusGridCellByNumber(cellNumber: number): boolean {
+/** ⌥⌘1–9: makes that cell (numbered as in the headers) active, in the grid; false when there is none. */
+export function activateGridCellByNumber(cellNumber: number): boolean {
   const numbers = numberGridViewCells(layoutGridView(gridViewStore.getState().columns))
   const workspaceId = [...numbers].find(([, number]) => number === cellNumber)?.[0]
   if (!workspaceId) {
     return false
   }
-  focusGridCell(workspaceId)
+  leaveGridViewFocus(activeWorkspaceId())
+  activate(workspaceId)
   return true
+}
+
+/** ⌥⌘0: the active cell alone from the grid; from focus mode, back to the grid. */
+export function toggleGridViewFocus(inGrid: boolean): void {
+  const active = activeWorkspaceId()
+  if (inGrid && active) {
+    focusGridCell(active)
+  } else {
+    backToGridView()
+  }
+}
+
+/** ⌥⌘arrows: the neighbouring cell becomes active; nothing at an edge. */
+export function activateGridNeighbour(direction: 'left' | 'right' | 'up' | 'down'): void {
+  const active = activeWorkspaceId()
+  const next = active
+    ? gridViewNeighbour(gridViewStore.getState().columns, active, direction)
+    : null
+  if (next) {
+    activate(next)
+  }
 }
 
 /** Opening a workspace from the sidebar while a view exists shows it in focus mode. */

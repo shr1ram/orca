@@ -2,50 +2,65 @@ import { useEffect } from 'react'
 import { useAppStore } from '@/store/index'
 import { addAppKeyListener, removeAppKeyListener } from '@/lib/keyboard/app-keyboard-router'
 import { getShortcutPlatform } from '@/lib/keyboard/shortcut-platform'
+import { matchGridViewShortcut } from '../../../../../shared/keybindings/grid-view-shortcuts'
 import {
-  keybindingMatchesAction,
-  matchKeybindingDigitIndex
-} from '../../../../../shared/keybindings/matching'
-import { closeGridView, hasGridView } from '@/lib/workspace/grid-view/grid-view-store'
-import { focusGridCellByNumber } from '@/lib/workspace/grid-view/grid-view-activation'
+  closeGridView,
+  gridViewScreen,
+  gridViewStore,
+  useGridViewScreen
+} from '@/lib/workspace/grid-view/grid-view-store'
+import {
+  activateGridCellByNumber,
+  activateGridNeighbour,
+  toggleGridViewFocus
+} from '@/lib/workspace/grid-view/grid-view-activation'
 
-/** ⌥⌘1–9 shows that cell alone; ⌥⌘W closes the view. Not forwarded from inside browser pages. */
+/**
+ * ⌥⌘1–9 make a cell active, ⌥⌘0 toggles focus mode, ⌥⌘arrows move between cells (only while the
+ * grid shows, where they win over worktree history and bot items), ⌥⌘W closes the view.
+ */
 export function useGridViewShortcuts(): void {
+  const screen = useGridViewScreen()
+  useEffect(() => {
+    window.api?.gridViewState?.setScreen(screen)
+  }, [screen])
+  useEffect(() => () => window.api?.gridViewState?.setScreen('none'), [])
+
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.defaultPrevented || event.repeat || event.isComposing || !hasGridView()) {
+      if (event.defaultPrevented || event.isComposing) {
         return
       }
-      const { keybindings, settings } = useAppStore.getState()
-      const platform = getShortcutPlatform()
-      const options = {
+      const { keybindings, settings, activeWorktreeId, activeView } = useAppStore.getState()
+      const current = gridViewScreen(gridViewStore.getState(), activeWorktreeId, activeView)
+      const shortcut = matchGridViewShortcut(current, event, getShortcutPlatform(), keybindings, {
         context:
           event.target instanceof HTMLElement &&
           event.target.classList.contains('xterm-helper-textarea')
-            ? ('terminal' as const)
-            : ('app' as const),
+            ? 'terminal'
+            : 'app',
         terminalShortcutPolicy: settings?.terminalShortcutPolicy
-      }
-      const cellIndex = matchKeybindingDigitIndex(
-        'gridView.focusCellByIndex',
-        event,
-        platform,
-        keybindings,
-        options
-      )
-      if (cellIndex !== null) {
-        if (!focusGridCellByNumber(cellIndex + 1)) {
-          return
-        }
-      } else if (keybindingMatchesAction('gridView.close', event, platform, keybindings, options)) {
-        closeGridView()
-      } else {
+      })
+      if (!shortcut) {
         return
       }
+      // Claimed even at an edge or on a repeat, so the chord never falls through to worktree history.
       event.preventDefault()
-      event.stopPropagation()
+      event.stopImmediatePropagation()
+      if (event.repeat) {
+        return
+      }
+      if (shortcut.type === 'activateCell') {
+        activateGridCellByNumber(shortcut.cellNumber)
+      } else if (shortcut.type === 'toggleFocus') {
+        toggleGridViewFocus(current === 'grid')
+      } else if (shortcut.type === 'move') {
+        activateGridNeighbour(shortcut.direction)
+      } else {
+        closeGridView()
+      }
     }
-    addAppKeyListener('keydown', onKeyDown)
+    addAppKeyListener('keydown', onKeyDown, { first: true })
     return () => removeAppKeyListener('keydown', onKeyDown)
   }, [])
 }
