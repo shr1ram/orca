@@ -72,31 +72,46 @@ function gridViewStateApi(): NonNullable<typeof window.api.gridViewState> | null
   return (typeof window === 'undefined' ? undefined : window.api?.gridViewState) ?? null
 }
 
-/** Earlier builds kept the view in localStorage, which a force-quit can lose; read it once to move it. */
-function takeLegacyGridView(): GridViewSnapshot | null {
+function forgetLegacyGridView(): void {
   try {
-    const legacy = parseGridView(globalThis.localStorage?.getItem(GRID_VIEW_STORAGE_KEY) ?? null)
     globalThis.localStorage?.removeItem(GRID_VIEW_STORAGE_KEY)
-    return legacy
+  } catch {
+    // Storage unavailable: nothing to forget.
+  }
+}
+
+/** Earlier builds kept the view in localStorage, which a force-quit can lose; read it once to move it. */
+function readLegacyGridView(): GridViewSnapshot | null {
+  try {
+    return parseGridView(globalThis.localStorage?.getItem(GRID_VIEW_STORAGE_KEY) ?? null)
   } catch {
     return null
   }
 }
 
-/** The view saved by the desktop's main process (moving a localStorage one there first); null off desktop. */
+/**
+ * The view saved by the desktop's main process; null off desktop. A localStorage view moves there
+ * first, and its key is removed only once main confirms the write, so a crash mid-move loses neither.
+ */
 export async function loadSavedGridView(): Promise<GridViewSnapshot | null> {
   const api = gridViewStateApi()
   if (!api) {
     return null
   }
-  const legacy = takeLegacyGridView()
+  const legacy = readLegacyGridView()
   const saved = parseGridView(await api.read().catch(() => null))
-  if (!saved && legacy) {
-    api.write(serializeGridView(legacy))
+  if (saved) {
+    forgetLegacyGridView()
+    return saved
   }
-  return saved ?? legacy
+  if (legacy && (await api.write(serializeGridView(legacy)).catch(() => false))) {
+    forgetLegacyGridView()
+  }
+  return legacy
 }
 
 export function saveGridView(snapshot: GridViewSnapshot): void {
-  gridViewStateApi()?.write(snapshot.columns.length > 0 ? serializeGridView(snapshot) : null)
+  void gridViewStateApi()
+    ?.write(snapshot.columns.length > 0 ? serializeGridView(snapshot) : null)
+    .catch(() => false)
 }

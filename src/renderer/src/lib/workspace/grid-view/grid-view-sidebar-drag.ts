@@ -6,7 +6,7 @@ import {
   type GridViewColumns,
   type GridViewDropSide
 } from './grid-view-layout'
-import { setGridViewColumns } from './grid-view-store'
+import { flushGridViewSave, setGridViewColumns } from './grid-view-store'
 import { useAppStore } from '@/store'
 import { selectWorktreesByRepo } from '@/store/workspaces/catalog/workspace-record-fields'
 
@@ -91,6 +91,7 @@ export function commitGridViewSidebarDrop(
   const next = hit.target && workspaceId ? insertBesideOrAdd(hit.target, workspaceId) : null
   if (next && workspaceId) {
     setGridViewColumns(next)
+    flushGridViewSave()
     activateAndRevealWorkspace(workspaceId)
   }
   return true

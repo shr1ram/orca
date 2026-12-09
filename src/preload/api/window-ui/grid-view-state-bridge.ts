@@ -5,17 +5,15 @@ import type { GridViewScreen } from '../../../shared/keybindings/grid-view-short
 export type GridViewStateApi = {
   /** The saved desktop grid view (JSON), or null. */
   read: () => Promise<string | null>
-  /** Saves it, or clears it with null; main writes in arrival order, starting as each arrives. */
-  write: (raw: string | null) => void
+  /** Saves it, or clears it with null; main writes in arrival order. True once it is on disk. */
+  write: (raw: string | null) => Promise<boolean>
   /** What the grid shows, so main routes its chords here ahead of worktree history. */
   setScreen: (screen: GridViewScreen) => void
 }
 
 export const gridViewStateApi = {
   read: () => ipcRenderer.invoke('gridView:read'),
-  write: (raw) => {
-    void ipcRenderer.invoke('gridView:write', raw)
-  },
+  write: (raw) => ipcRenderer.invoke('gridView:write', raw),
   setScreen: (screen) => {
     void ipcRenderer.invoke('gridView:setScreen', screen)
   }

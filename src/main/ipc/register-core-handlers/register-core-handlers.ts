@@ -142,7 +142,7 @@ export async function registerCoreHandlers(
     registerSettingsHandlers(store, agentAwakeService)
     registerAgentCliAutoUpdate(runtime)
     registerDesktopReceipts(runtime)
-    registerGridViewStateHandlers()
+    registerGridViewStateHandlers(store)
     registerLazySkillsHandlers(store, runtime)
     registerLazySkillDeleteIpcHandlers(store, runtime)
     if (automations) {
