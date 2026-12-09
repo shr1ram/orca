@@ -56,27 +56,29 @@ export function planAutoFitFontSize(args: {
   if (cols === null) {
     return current
   }
-  if (current > base || (cols < minColumns && current > floor)) {
-    // Start from the proportional guess, then step down until the pane really shows enough columns.
-    let size = Math.max(floor, Math.min(current - 1, Math.floor((cols * current) / minColumns)))
-    if (current > base) {
-      size = Math.min(size, base)
-    }
-    while (size > floor) {
-      const shown = colsAt(size)
-      if (shown === null || shown >= minColumns) {
-        break
+  const fits = (size: number): boolean => (colsAt(size) ?? 0) >= minColumns
+  /** The largest size from `from` down to the floor that shows enough columns, else the floor. */
+  const largestFitting = (from: number): number => {
+    for (let size = from; size > floor; size -= 1) {
+      if (fits(size)) {
+        return size
       }
-      size -= 1
     }
-    return size
+    return floor
+  }
+  // Below a raised minimum, or above the user's size: start again from the largest size allowed.
+  if (current < floor || current > base) {
+    return largestFitting(base)
+  }
+  // Short of columns: shrink to the largest smaller size that fits, never just a proportional guess.
+  if (cols < minColumns && current > floor) {
+    return largestFitting(current - 1)
   }
   if (current >= base || !mayGrow) {
     return current
   }
   for (let size = base; size > current; size -= 1) {
-    const shown = colsAt(size)
-    if (shown !== null && shown >= minColumns) {
+    if (fits(size)) {
       return size
     }
   }
@@ -89,15 +91,15 @@ type AutoFitState = {
   applied: number
   /** Zoomed with Cmd +/-: the user picked this pane's size, so auto-fit leaves it alone. */
   paused: boolean
-  /** Pane width when larger sizes were last tried. */
-  grewAtWidth: number | null
+  /** Pane width and limits when larger sizes were last tried; either changing allows another try. */
+  grewAt: string | null
 }
 const states = new WeakMap<AutoFitTerminal, AutoFitState>()
 
 function stateFor(terminal: AutoFitTerminal, base: number): AutoFitState {
   let state = states.get(terminal)
   if (!state) {
-    state = { base, applied: base, paused: false, grewAtWidth: null }
+    state = { base, applied: base, paused: false, grewAt: null }
     states.set(terminal, state)
   }
   return state
@@ -110,7 +112,7 @@ export function autoFitFontSizeFor(terminal: AutoFitTerminal, base: number): num
     // A new user size (settings, zoom, reset) starts from itself; the next fit shrinks it if needed.
     state.base = base
     state.applied = base
-    state.grewAtWidth = null
+    state.grewAt = null
   }
   return config.enabled && !state.paused ? state.applied : base
 }
@@ -133,7 +135,8 @@ export function applyTerminalAutoFitFont(pane: AutoFitPane): boolean {
     return false
   }
   const width = pane.container?.clientWidth ?? 0
-  const mayGrow = width > 0 && width !== state.grewAtWidth
+  const growKey = `${width}:${config.minColumns}:${config.minFontSize}`
+  const mayGrow = width > 0 && growKey !== state.grewAt
   const colsAt = (size: number): number | null => {
     if (terminal.options.fontSize !== size) {
       terminal.options.fontSize = size
@@ -149,7 +152,7 @@ export function applyTerminalAutoFitFont(pane: AutoFitPane): boolean {
     mayGrow
   })
   if (mayGrow) {
-    state.grewAtWidth = width
+    state.grewAt = growKey
   }
   if (terminal.options.fontSize !== target) {
     terminal.options.fontSize = target
