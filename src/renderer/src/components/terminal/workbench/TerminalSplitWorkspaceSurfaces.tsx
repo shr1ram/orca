@@ -17,7 +17,10 @@ import {
 import { GridViewDropLayer } from './GridViewDropLayer'
 import { useGridViewShortcuts } from './use-grid-view-shortcuts'
 import { useGridViewPruning } from './use-grid-view-pruning'
-import { useGridViewReturnTracking } from './use-grid-view-return-tracking'
+import {
+  useGridViewReturnTracking,
+  useRightSidebarRequestsLeaveGrid
+} from './use-grid-view-return-tracking'
 import {
   layoutGridView,
   numberGridViewCells,
@@ -76,6 +79,7 @@ export function TerminalSplitWorkspaceSurfaces({
   useGridViewShortcuts()
   useGridViewPruning()
   useGridViewReturnTracking()
+  useRightSidebarRequestsLeaveGrid()
   const gridViewAvailable = useCanUseGridView()
   const gridHasCells = useGridViewColumns().length > 0
   useEffect(() => {
