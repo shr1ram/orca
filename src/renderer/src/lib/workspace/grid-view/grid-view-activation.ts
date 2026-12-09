@@ -14,7 +14,8 @@ import {
   getShownWorkspaceIds,
   gridViewStore,
   leaveGridViewFocus,
-  removeWorkspaceFromGridView
+  removeWorkspaceFromGridView,
+  shownGridColumns
 } from './grid-view-store'
 import { gridCellHost } from './grid-view-core-store'
 import type { ExecutionHostId } from '../../../../../shared/execution-host/execution-host'
@@ -124,4 +125,29 @@ export function removeGridCell(workspaceId: string): void {
     }
   }
   removeWorkspaceFromGridView(workspaceId)
+}
+
+/**
+ * A right-sidebar command (Explorer, Search, Source Control, Checks, Ports, toggle) while the grid shows
+ * opens the active cell alone, where the right sidebar shows; true when it did.
+ */
+export function focusActiveCellForRightSidebar(): boolean {
+  const { activeWorktreeId, activeView } = useAppStore.getState()
+  if (activeView !== 'terminal' || !shownGridColumns(gridViewStore.getState(), activeWorktreeId)) {
+    return false
+  }
+  enterGridViewFocus(activeWorktreeId)
+  return true
+}
+
+/** The right-sidebar toggle: from the grid it opens the active cell alone with the sidebar open. */
+export function toggleRightSidebarFromGrid(actions: {
+  toggleRightSidebar: () => void
+  setRightSidebarOpen: (open: boolean) => void
+}): void {
+  if (focusActiveCellForRightSidebar()) {
+    actions.setRightSidebarOpen(true)
+  } else {
+    actions.toggleRightSidebar()
+  }
 }
