@@ -36,10 +36,13 @@ function useWorkspaceTitle(workspaceId: string, path: string): string {
 export function GridViewCellChrome({
   rect,
   path,
+  number,
   isActive
 }: {
   rect: GridViewCellRect
   path: string
+  /** Row by row, left to right. */
+  number: number
   isActive: boolean
 }): React.JSX.Element {
   const title = useWorkspaceTitle(rect.workspaceId, path)
@@ -61,14 +64,21 @@ export function GridViewCellChrome({
         data-current={isActive ? 'true' : undefined}
         onPointerDown={() => activateGridCell(rect.workspaceId)}
       >
-        {/* Reserved for the cell number (phase 2a). */}
-        <span className="w-4 shrink-0" aria-hidden />
+        <span
+          className={cn(
+            'flex h-4 min-w-4 shrink-0 items-center justify-center rounded px-1 text-3xs font-semibold tabular-nums',
+            isActive ? 'bg-grid-view-active text-white' : 'bg-muted text-muted-foreground'
+          )}
+          data-grid-view-cell-number={number}
+        >
+          {number}
+        </span>
         <span className="min-w-0 truncate">{title}</span>
       </div>
       {isActive ? (
         // Above retained panes (z-10) so the selection halo isn't covered by cell content.
         <div
-          className="pointer-events-none absolute z-20 ring-2 ring-inset ring-ring"
+          className="pointer-events-none absolute z-20 ring-2 ring-inset ring-grid-view-active"
           style={box}
           aria-hidden
         />
