@@ -31,16 +31,12 @@ export async function prepareAcpReplayAdoption(
   const { agent, dialect } = spec
   let items: NonNullable<AgentSessionAttachParams['adopt']>['replayedItems'] = []
   try {
-    let timer: ReturnType<typeof setTimeout> | undefined
-    const frames = await Promise.race([
-      readReplay(agent, {
-        cwd: input.cwd,
-        sessionId: input.providerSessionId
-      }),
-      new Promise<null>((resolve) => {
-        timer = setTimeout(() => resolve(null), REPLAY_WAIT_MS)
-      })
-    ]).finally(() => clearTimeout(timer))
+    // The reader closes its process at the deadline, so a silent agent leaves nothing running.
+    const frames = await readReplay(agent, {
+      cwd: input.cwd,
+      sessionId: input.providerSessionId,
+      deadlineMs: REPLAY_WAIT_MS
+    })
     items = frames
       ? acpReplayJournalItems({
           frames,
