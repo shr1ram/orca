@@ -1,0 +1,172 @@
+import { z } from 'zod'
+import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
+import type { StructuredAgentModelCatalogContext } from '../../runtime/agent-session/installation/structured-agent-runtime-registration-types'
+import { acpLaunchSpecFor } from '../launch/acp-launch-registry'
+import { acpLaunchSpecForAccount } from '../launch/acp-launch-command'
+import { resolveAcpLaunchInvocation } from '../launch/acp-structured-launch-resolution'
+import { acpProcessCwd } from '../launch/acp-launch-invocation'
+import { acpClientInfo } from '../launch/acp-client-info'
+import {
+  createAcpAgentConnection,
+  type AcpAgentConnection,
+  type AcpAgentConnectionOptions
+} from '../process/acp-agent-connection'
+import type { AcpLoadHistoryFrame } from '../history/acp-history-replay'
+import type { ProviderProcessLaunch } from '../../provider-process/provider-process-launch'
+
+/** One conversation the agent keeps, as its `session/list` names it. */
+export type AcpListedSession = { sessionId: string; title: string | null; updatedAt: number | null }
+export type AcpListedSessionPage = { sessions: AcpListedSession[]; nextCursor: string | null }
+
+const ListPage = lazyZodSchema(() =>
+  z.object({
+    sessions: z.array(
+      z.looseObject({
+        sessionId: z.string().min(1),
+        title: z.string().nullish(),
+        updatedAt: z.string().nullish()
+      })
+    ),
+    nextCursor: z.string().nullish()
+  })
+)
+
+type ListingConnection = Pick<
+  AcpAgentConnection,
+  'initialize' | 'listSessions' | 'subscribe' | 'start' | 'close'
+>
+
+export type AcpSessionListingDeps = {
+  connect?: (launch: ProviderProcessLaunch, options: AcpAgentConnectionOptions) => ListingConnection
+}
+
+// The runtime's launch resolvers, bound while the model catalog runs, so a listing starts the
+// agent exactly as its chats do.
+let context: StructuredAgentModelCatalogContext | null = null
+
+export function bindAcpSessionListingContext(next: StructuredAgentModelCatalogContext): () => void {
+  context = next
+  return () => {
+    if (context === next) {
+      context = null
+    }
+  }
+}
+
+function listedSession(raw: {
+  sessionId: string
+  title?: string | null
+  updatedAt?: string | null
+}): AcpListedSession {
+  const updatedAt = raw.updatedAt ? Date.parse(raw.updatedAt) : Number.NaN
+  return {
+    sessionId: raw.sessionId,
+    title: raw.title?.trim() || null,
+    updatedAt: Number.isFinite(updatedAt) ? updatedAt : null
+  }
+}
+
+type OpenedConnection = { connection: ListingConnection; env: Record<string, string> }
+
+// A short-lived process of `agent` launched exactly as its chats are, closed after `use`.
+async function withAgentConnection<T>(
+  agent: string,
+  cwd: string,
+  deps: AcpSessionListingDeps,
+  body: (opened: OpenedConnection) => Promise<T>
+): Promise<T | null> {
+  const baseSpec = acpLaunchSpecFor(agent)
+  if (!baseSpec) {
+    return null
+  }
+  const bound = context
+  if (!bound?.deps.resolveAgentAccountHome) {
+    throw new Error('agent_session_listing_unavailable')
+  }
+  const accountHome = await bound.deps.resolveAgentAccountHome(agent)
+  const { command, prefixArgs, env, envToDelete, spec } = await resolveAcpLaunchInvocation(
+    acpLaunchSpecForAccount(baseSpec, accountHome),
+    accountHome,
+    {
+      resolveEnvironment: bound.environment.resolveBaseEnvironment,
+      dataDirectory: bound.deps.stateDirectory,
+      ...(bound.deps.resolveAgentLaunchEnv
+        ? { resolveLaunchEnv: bound.deps.resolveAgentLaunchEnv }
+        : {}),
+      ...(bound.deps.resolveAgentCommandSettings
+        ? { resolveCommandSettings: bound.deps.resolveAgentCommandSettings }
+        : {}),
+      resolveWorkingDirectory: () => cwd
+    }
+  )
+  const connection = (deps.connect ?? createAcpAgentConnection)(
+    {
+      command,
+      args: [...prefixArgs, ...spec.args({ fullAccess: false, pluginDirs: [] })],
+      cwd: await acpProcessCwd({ spec, cwd, env }),
+      env,
+      envToDelete
+    },
+    { clientInfo: acpClientInfo(spec) }
+  )
+  try {
+    return await body({ connection, env })
+  } finally {
+    await connection.close().catch(() => {})
+  }
+}
+
+/** One page of the conversations `agent` keeps for `cwd`, from a short-lived process; null when
+ *  it is not an ACP agent or does not list sessions. */
+export async function listAcpAgentSessions(
+  agent: string,
+  input: { cwd: string; cursor?: string },
+  deps: AcpSessionListingDeps = {}
+): Promise<AcpListedSessionPage | null> {
+  return withAgentConnection(agent, input.cwd, deps, async ({ connection }) => {
+    const initialized = await connection.initialize()
+    if (initialized.agentCapabilities?.sessionCapabilities?.list == null) {
+      return null
+    }
+    const page = ListPage.parse(
+      await connection.listSessions({
+        cwd: input.cwd,
+        ...(input.cursor ? { cursor: input.cursor } : {})
+      })
+    )
+    return { sessions: page.sessions.map(listedSession), nextCursor: page.nextCursor ?? null }
+  })
+}
+
+/** What `agent` replays when it reopens `sessionId` (`session/load`), from a short-lived process;
+ *  null when it cannot load sessions. */
+export async function readAcpSessionReplay(
+  agent: string,
+  input: { cwd: string; sessionId: string },
+  deps: AcpSessionListingDeps = {}
+): Promise<AcpLoadHistoryFrame[] | null> {
+  return withAgentConnection(agent, input.cwd, deps, async ({ connection }) => {
+    const initialized = await connection.initialize()
+    if (!initialized.agentCapabilities?.loadSession) {
+      return null
+    }
+    const frames: AcpLoadHistoryFrame[] = []
+    const stop = connection.subscribe((event) => {
+      const params = event.kind === 'known' ? event.notification : event.raw
+      if (params.sessionId === input.sessionId) {
+        frames.push({ method: 'session/update', params })
+      }
+    })
+    try {
+      await connection.start({
+        cwd: input.cwd,
+        mcpServers: [],
+        sessionId: input.sessionId,
+        resumePreference: 'load'
+      })
+    } finally {
+      stop()
+    }
+    return frames
+  })
+}

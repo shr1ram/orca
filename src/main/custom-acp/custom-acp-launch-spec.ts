@@ -29,6 +29,8 @@ export const CUSTOM_ACP_LAUNCH_SPEC: AcpLaunchSpec = {
   installDirectories: () => [],
   // Lists from a throwaway session in the chat's folder, only when the agent can delete it after.
   modelDiscovery: { kind: 'session', listingNamesConfiguredModel: false },
+  // A reopened chat adds the turns the agent replays that Orca has not seen, by ACP message ids.
+  historyCatchUp: 'user-message-id',
   transcriptImport: null,
   sessionHistory: CUSTOM_ACP_SESSION_HISTORY
 }

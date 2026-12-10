@@ -1,4 +1,5 @@
 import { structuredAgentRuntimeMetadata } from '../../../../agent-session/installation/structured-agent-runtime-metadata'
+import { acpAgentReplaysOnLoad } from '../../../../../acp/launch/acp-launch-registry'
 import type { StructuredSessionSurface } from '../../../../agent-session/lifecycle/structured-agent-session-close'
 import {
   callerTabPerson,
@@ -232,7 +233,10 @@ export async function handleStructuredAgentSessionCreateSupport(
   // The installed release stays host-side: the reply keeps its released shape.
   const { installation: _installation, ...support } = await resolveCreateSupport(params, ctx)
   if (support.supported && params.resumeFrom) {
-    if (!structuredAgentRuntimeMetadata(params.agent)?.transcriptImport) {
+    if (
+      !structuredAgentRuntimeMetadata(params.agent)?.transcriptImport &&
+      !acpAgentReplaysOnLoad(params.agent)
+    ) {
       return { supported: false, reason: 'hostUnsupported' } as const
     }
     // Validate the handoff before the client closes the terminal or opens the chat.

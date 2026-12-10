@@ -20,6 +20,8 @@ import { resolveHostStructuredAgentLaunchEnvironment } from '../../agent-session
 import { structuredAgentCreateSupportAt } from '../../agent-session/launch/structured-agent-create-support-at'
 import type { StructuredAgentCreateSupportOptions } from '../../agent-session/launch/structured-agent-create-support-at'
 import { structuredAgentRuntimeMetadata } from '../../agent-session/installation/structured-agent-runtime-metadata'
+import { acpAgentReplaysOnLoad } from '../../../acp/launch/acp-launch-registry'
+import { prepareAcpReplayAdoption } from '../../../acp/history/acp-replay-adoption'
 import { structuredLaunchSeedOptions } from '../../../../shared/native-chat/input/session-options/native-chat-session-option-defaults'
 import { hasPersistedStructuredAgentSessionStore as hasPersistedStructuredAgentSessionStoreOnDisk } from '../../agent-session/records/agent-session-record-store-slot'
 import { ensureStructuredAgentSessionHostUnlessRefused } from '../../agent-session/installation/structured-agent-session-host-refusal'
@@ -165,7 +167,13 @@ export abstract class OrcaRuntimeWithGetStructuredAgentSessionCreateSupport exte
     // Adopting a conversation reads the agent's own transcript, so only an agent registered with an
     // importer adopts.
     const transcriptImport = structuredAgentRuntimeMetadata(input.agent)?.transcriptImport
-    if (!resolveAccountHome || !support.supported || (input.resumeFrom && !transcriptImport)) {
+    // An ACP agent without one reopens the conversation itself: `session/load` replays it.
+    const replaysOnLoad = !transcriptImport && acpAgentReplaysOnLoad(input.agent)
+    if (
+      !resolveAccountHome ||
+      !support.supported ||
+      (input.resumeFrom && !transcriptImport && !replaysOnLoad)
+    ) {
       throw agentSessionRefusalError('structured_agent_session_unsupported', {
         reason: 'hostUnsupported',
         ...(support.installation ? { agentInstallation: support.installation } : {})
@@ -238,6 +246,9 @@ export abstract class OrcaRuntimeWithGetStructuredAgentSessionCreateSupport exte
       agent: input.agent,
       accountHome: adoption ? adoption.accountHome : selectedAccountHome,
       ...(options ? { options } : {}),
+      ...(input.resumeFrom && replaysOnLoad
+        ? { adopt: await prepareAcpReplayAdoption(definition, input, workspaceCwd) }
+        : {}),
       ...(input.resumeFrom && adoption
         ? {
             adopt: structuredAgentSessionAdoptAttach({
