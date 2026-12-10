@@ -17,6 +17,7 @@ export type AssistantsApi = {
     key: string
     title: string | null
     pinned: boolean
+    aliases?: string[]
   }) => Promise<void>
   /** The assistant holding a chat in `workspaceId`, with the chat's pin; null for other chats. */
   chatPin: (args: {

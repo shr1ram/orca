@@ -57,7 +57,9 @@ const PinChatArgs = lazyZodSchema(() =>
     id: z.string().min(1),
     key: z.string().min(1),
     title: z.string().nullable(),
-    pinned: z.boolean()
+    pinned: z.boolean(),
+    /** The chat's other ids (its Orca session, its agent session): a pin under any of them is it. */
+    aliases: z.array(z.string().min(1)).optional()
   })
 )
 const OpenChatArgs = lazyZodSchema(() =>
@@ -146,9 +148,11 @@ export function removeAssistant(store: AssistantStore, rawArgs: unknown): void {
   )
 }
 
-/** Pins one of an assistant's chats at the end of its pins, or unpins it. */
+/** Pins one of an assistant's chats at the end of its pins, or unpins it, under whichever of its
+ *  ids the pin was made. */
 export function pinAssistantChat(store: AssistantStore, rawArgs: unknown): void {
-  const { id, key, title, pinned } = PinChatArgs.parse(rawArgs)
+  const { id, key, title, pinned, aliases = [] } = PinChatArgs.parse(rawArgs)
+  const same = new Set([key, ...aliases])
   const assistants = store.getSettings().assistants ?? []
   if (!assistants.some((entry) => entry.id === id)) {
     throw new Error('assistant_not_found')
@@ -159,7 +163,13 @@ export function pinAssistantChat(store: AssistantStore, rawArgs: unknown): void 
         if (entry.id !== id) {
           return entry
         }
-        const others = (entry.pinnedChats ?? []).filter((pin) => pin.key !== key)
+        // Replaces a pin made under another of the chat's ids, keeping its place.
+        const pins = entry.pinnedChats ?? []
+        const at = pins.findIndex((pin) => same.has(pin.key))
+        const others = pins.filter((pin) => !same.has(pin.key))
+        if (pinned && at !== -1) {
+          return { ...entry, pinnedChats: others.toSpliced(at, 0, { key, title }) }
+        }
         return { ...entry, pinnedChats: pinned ? [...others, { key, title }] : others }
       })
     },

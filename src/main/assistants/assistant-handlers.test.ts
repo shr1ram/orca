@@ -7,7 +7,7 @@ import type { FolderWorkspace } from '../../shared/folder-workspaces/folder-work
 import type { ProjectGroup } from '../../shared/project/groups/project-group-types'
 import type { FolderWorkspaceCreateResult } from '../../shared/folder-workspaces/folder-workspace-create'
 import type { RuntimeGroupFolderCreateInput } from '../runtime/workspaces/creation/runtime-group-folder-setup'
-import { addAssistant, removeAssistant } from './assistant-handlers'
+import { addAssistant, pinAssistantChat, removeAssistant } from './assistant-handlers'
 import { assistantsRootFolder } from './assistants-root'
 
 function harness() {
@@ -66,5 +66,23 @@ describe('unpinning an assistant', () => {
     // A second pin of the same pair while the first is pinned gets its own workspace.
     const second = await addAssistant(store, runtime, { agent: 'claude', folderPath: '/notes' })
     expect(second.folderWorkspaceId).not.toBe(first.folderWorkspaceId)
+  })
+})
+
+describe('pinning an assistant chat', () => {
+  it('unpins a chat pinned under its Orca id once the row knows its agent session', async () => {
+    const { store, runtime, listed } = harness()
+    const { id } = await addAssistant(store, runtime, { agent: 'claude', folderPath: '/notes' })
+    pinAssistantChat(store, { id, key: 'other', title: 'Other', pinned: true })
+    // Pinned as a draft, before its first turn gave it an agent session.
+    pinAssistantChat(store, { id, key: 'orca-1', title: 'Draft', pinned: true })
+    pinAssistantChat(store, { id, key: 'last', title: 'Last', pinned: true })
+    const aliases = ['orca-1', 'agent-2']
+
+    pinAssistantChat(store, { id, key: 'agent-2', title: 'Named', pinned: true, aliases })
+    expect(listed()[0].pinnedChats?.map((pin) => pin.key)).toEqual(['other', 'agent-2', 'last'])
+
+    pinAssistantChat(store, { id, key: 'agent-2', title: 'Named', pinned: false, aliases })
+    expect(listed()[0].pinnedChats?.map((pin) => pin.key)).toEqual(['other', 'last'])
   })
 })

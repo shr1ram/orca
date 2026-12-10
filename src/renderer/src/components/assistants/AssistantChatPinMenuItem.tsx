@@ -31,7 +31,13 @@ export function AssistantChatPinMenuItem({
   }
   const toggle = (): void => {
     void window.api.assistants
-      .pinChat({ id: pin.id, key: pin.key, title: pin.title, pinned: !pin.pinned })
+      .pinChat({
+        id: pin.id,
+        key: pin.key,
+        title: pin.title,
+        pinned: !pin.pinned,
+        aliases: [sessionId]
+      })
       .catch((error: unknown) => {
         toast.error(t('assistants.actionFailed', 'Assistant action failed'), {
           description: error instanceof Error ? error.message : String(error)
