@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import React, { useMemo, useState } from 'react'
 import { ChevronRight, MoreHorizontal, Plus } from 'lucide-react'
 import { useAppStore } from '@/store'
 import { cn } from '@/lib/class-names'
@@ -14,14 +14,12 @@ import { AgentIcon } from '@/components/agent/icons/AgentIcon'
 import { getAgentLabel } from '@/lib/agent-catalog/agent-catalog'
 import { selectWorktreeActivityStatus } from '@/components/sidebar/workspace-card/activity/use-worktree-activity-status'
 import { WorktreeCardStatusPill } from '@/components/sidebar/workspace-card/slots/WorktreeCardSlot'
-import type {
-  AssistantChatRow,
-  AssistantRecord
-} from '../../../../shared/assistants/assistant-types'
+import type { AssistantRecord } from '../../../../shared/assistants/assistant-types'
 import { folderWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
 import { selectFolderWorkspaces } from '@/store/workspaces/catalog/workspace-record-fields'
 import { useStructuredChatTabNames } from '@/runtime/native-chat/naming/structured-chat-name-observation'
-import { newAssistantChat, openAssistantChat, unpinAssistant } from './assistant-actions'
+import { newAssistantChat, unpinAssistant } from './assistant-actions'
+import { AssistantChatList } from './AssistantChatList'
 
 const NEEDS_YOU = { kind: 'needs', count: 1 } as const
 
@@ -52,28 +50,8 @@ export function AssistantRow({ assistant }: { assistant: AssistantRecord }): Rea
         .join('\n'),
     [chatNames, workspaceId]
   )
-  // Null until the first read answers, so a pending read never shows as no chats.
-  const [chats, setChats] = useState<AssistantChatRow[] | null>(null)
-  // Kept apart from the rows, so a failed refresh still lists the chats it read before.
-  const [failed, setFailed] = useState(false)
   const agentLabel = getAgentLabel(assistant.agent)
   const label = folder ? `${agentLabel} (${folder})` : agentLabel
-
-  const reload = useCallback(() => {
-    void window.api.assistants
-      .chats({ id: assistant.id })
-      .then((rows) => {
-        setChats(rows)
-        setFailed(false)
-      })
-      .catch(() => setFailed(true))
-  }, [assistant.id])
-  // A new turn or tab changes the list, so it is read again only then and while unfolded.
-  useEffect(() => {
-    if (open) {
-      reload()
-    }
-  }, [open, reload, status, tabTitles, agentRevision, namesHere])
 
   return (
     <div data-assistant-row={assistant.id}>
@@ -120,38 +98,10 @@ export function AssistantRow({ assistant }: { assistant: AssistantRecord }): Rea
       </div>
       {open ? (
         <div className="ml-6 flex flex-col">
-          {chats === null && !failed ? (
-            <span className="px-2 py-1 text-xs text-muted-foreground">
-              {t('assistants.loadingChats', 'Loading chats…')}
-            </span>
-          ) : chats?.length === 0 && !failed ? (
-            <span className="px-2 py-1 text-xs text-muted-foreground">
-              {t('assistants.noChats', 'No chats yet')}
-            </span>
-          ) : (
-            (chats ?? []).map((chat) => (
-              <button
-                key={chat.sessionId}
-                type="button"
-                className={cn(
-                  'h-6 truncate rounded-md px-2 text-left text-xs hover:bg-worktree-sidebar-accent',
-                  !chat.open && 'text-muted-foreground'
-                )}
-                onClick={() => void openAssistantChat(assistant, chat.sessionId)}
-              >
-                {chat.title ?? chat.lastAsked ?? t('assistants.untitledChat', 'New chat')}
-              </button>
-            ))
-          )}
-          {failed ? (
-            <button
-              type="button"
-              className="px-2 py-1 text-left text-xs text-muted-foreground hover:text-foreground"
-              onClick={reload}
-            >
-              {t('assistants.chatsFailed', "Couldn't load chats. Retry")}
-            </button>
-          ) : null}
+          <AssistantChatList
+            assistant={assistant}
+            changed={`${status}\n${agentRevision}\n${tabTitles}\n${namesHere}`}
+          />
         </div>
       ) : null}
     </div>

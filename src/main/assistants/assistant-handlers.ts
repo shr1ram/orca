@@ -13,6 +13,7 @@ import type { RuntimeGroupFolderCreateInput } from '../runtime/workspaces/creati
 import { agentHostName } from '../../shared/agent-launch/catalog/agent-host-name'
 import { assistantsRootFolder, isAssistantsProjectGroup } from './assistants-root'
 import {
+  forgetAssistantChatListing,
   listAssistantChats,
   openAssistantChat,
   type AssistantChatsRuntime
@@ -23,6 +24,7 @@ type AssistantStore = {
   updateSettings(updates: Partial<GlobalSettings>, options?: { notifyListeners?: boolean }): unknown
   getProjectGroups(): ProjectGroup[]
   getFolderWorkspaces(): FolderWorkspace[]
+  getFolderWorkspace(id: string): { folderPath: string } | undefined
   createProjectGroup(input: {
     name: string
     parentPath?: string | null
@@ -42,7 +44,9 @@ const AddArgs = lazyZodSchema(() =>
   })
 )
 const RemoveArgs = lazyZodSchema(() => z.object({ id: z.string().min(1) }))
-const ChatsArgs = RemoveArgs
+const ChatsArgs = lazyZodSchema(() =>
+  z.object({ id: z.string().min(1), refresh: z.boolean().optional(), more: z.boolean().optional() })
+)
 const OpenChatArgs = lazyZodSchema(() =>
   z.object({ id: z.string().min(1), sessionId: z.string().min(1) })
 )
@@ -122,6 +126,7 @@ export function removeAssistant(store: AssistantStore, rawArgs: unknown): void {
     throw new Error('invalid_assistant_remove_args')
   }
   const current = store.getSettings().assistants ?? []
+  forgetAssistantChatListing(parsed.data.id)
   store.updateSettings(
     { assistants: current.filter((entry) => entry.id !== parsed.data.id) },
     { notifyListeners: true }
@@ -140,9 +145,13 @@ export function registerAssistantHandlers(
 ): void {
   handle('assistants:add', (args) => addAssistant(store, runtime, args))
   handle('assistants:remove', (args) => removeAssistant(store, args))
-  handle('assistants:chats', (raw) =>
-    listAssistantChats(runtime, assistantNamed(store, ChatsArgs.parse(raw).id))
-  )
+  handle('assistants:chats', (raw) => {
+    const args = ChatsArgs.parse(raw)
+    return listAssistantChats(runtime, assistantNamed(store, args.id), args, {
+      folderPath: (assistant) =>
+        store.getFolderWorkspace(assistant.folderWorkspaceId)?.folderPath ?? null
+    })
+  })
   handle('assistants:openChat', (raw) => {
     const args = OpenChatArgs.parse(raw)
     const pinned = () =>

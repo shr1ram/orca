@@ -22,6 +22,7 @@ function harness() {
     },
     getProjectGroups: () => [group],
     getFolderWorkspaces: () => workspaces,
+    getFolderWorkspace: (id: string) => workspaces.find((workspace) => workspace.id === id),
     createProjectGroup: () => group
   }
   const runtime = {

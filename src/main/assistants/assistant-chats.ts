@@ -1,4 +1,18 @@
-import type { AssistantChatRow, AssistantRecord } from '../../shared/assistants/assistant-types'
+import type {
+  AssistantChatRow,
+  AssistantChats,
+  AssistantChatsArgs,
+  AssistantRecord
+} from '../../shared/assistants/assistant-types'
+import {
+  mergeAssistantChats,
+  type ListedAgentChat
+} from '../../shared/assistants/assistant-chat-merge'
+import { activeProviderContext } from '../../shared/agent-session/conversation-context/agent-session-provider-context'
+import {
+  listAcpAgentSessions,
+  type AcpListedSessionPage
+} from '../acp/discovery/acp-session-listing'
 import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
 import { isOrcaSessionId } from '../../shared/agent-session/identity/orca-session-address'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
@@ -19,7 +33,7 @@ export type AssistantChatsRuntime = Pick<
 
 /** The chats in an assistant's folder workspace, open or closed; a closed one that never got a turn
  *  or a name is left out. */
-export async function listAssistantChats(
+export async function listOrcaAssistantChats(
   runtime: AssistantChatsRuntime,
   assistant: AssistantRecord
 ): Promise<AssistantChatRow[]> {
@@ -48,8 +62,11 @@ export async function listAssistantChats(
     }
     // Listed once per /clear lineage, under the live session a click should reveal.
     const lineage = rootOf(record.sessionId)
+    const providerSessionId = activeProviderContext(record).head?.handle.nativeId ?? null
     const row: AssistantChatRow = {
+      key: providerSessionId ?? record.sessionId,
       sessionId: record.sessionId,
+      providerSessionId,
       title: record.conversationName ?? null,
       lastActivityAt: record.lastTurn?.at ?? record.updatedAt,
       lastAsked: record.lastTurn?.prompt ?? null,
@@ -120,4 +137,107 @@ export async function openAssistantChat(
   } finally {
     void saving.finally(() => workspace.release())
   }
+}
+
+const LISTING_FRESH_MS = 30_000
+const LISTING_WAIT_MS = 10_000
+
+type AgentListing = {
+  /** null: the agent does not list its chats. */
+  pages: AcpListedSessionPage[] | null
+  fetchedAt: number
+  failed: boolean
+}
+
+// Per assistant, the pages its agent listed lately, and the listing under way.
+const listings = new Map<string, AgentListing>()
+const inFlight = new Map<string, Promise<AgentListing | null>>()
+
+export type AssistantChatListingDeps = {
+  folderPath: (assistant: AssistantRecord) => string | null
+  listSessions?: typeof listAcpAgentSessions
+}
+
+function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
+  return Promise.race([
+    work,
+    new Promise<T>((_, reject) => setTimeout(() => reject(new Error('listing_timed_out')), ms))
+  ])
+}
+
+function readListing(
+  assistant: AssistantRecord,
+  args: AssistantChatsArgs,
+  deps: AssistantChatListingDeps
+): Promise<AgentListing | null> {
+  // One agent process at a time per assistant: a second reader shares the first one's answer.
+  const pending = inFlight.get(assistant.id)
+  if (pending) {
+    return pending
+  }
+  const read = askListing(assistant, args, deps).finally(() => inFlight.delete(assistant.id))
+  inFlight.set(assistant.id, read)
+  return read
+}
+
+async function askListing(
+  assistant: AssistantRecord,
+  args: AssistantChatsArgs,
+  deps: AssistantChatListingDeps
+): Promise<AgentListing | null> {
+  const cached = listings.get(assistant.id)
+  const fresh = cached && Date.now() - cached.fetchedAt < LISTING_FRESH_MS
+  const nextCursor = cached?.pages?.at(-1)?.nextCursor ?? null
+  const wantsMore = args.more === true && nextCursor !== null
+  if (!wantsMore && (fresh || !args.refresh)) {
+    return cached ?? null
+  }
+  const cwd = deps.folderPath(assistant)
+  if (!cwd) {
+    return cached ?? null
+  }
+  const list = deps.listSessions ?? listAcpAgentSessions
+  try {
+    const page = await withTimeout(
+      list(assistant.agent, { cwd, ...(wantsMore ? { cursor: nextCursor } : {}) }),
+      LISTING_WAIT_MS
+    )
+    // A refresh renews the first page and keeps the later ones the user already paged to.
+    const kept = cached?.pages ?? []
+    const pages = page === null ? null : wantsMore ? [...kept, page] : [page, ...kept.slice(1)]
+    const next = { pages, fetchedAt: Date.now(), failed: false }
+    listings.set(assistant.id, next)
+    return next
+  } catch {
+    // Orca's own chats still show; the row offers a retry.
+    const failed = { pages: cached?.pages ?? [], fetchedAt: cached?.fetchedAt ?? 0, failed: true }
+    listings.set(assistant.id, failed)
+    return failed
+  }
+}
+
+/** Orca's chats with the ones its agent lists, when it lists them. Without `refresh`, answers
+ *  from what the agent listed lately, so the sidebar never waits on a slow agent. */
+export async function listAssistantChats(
+  runtime: AssistantChatsRuntime,
+  assistant: AssistantRecord,
+  args: AssistantChatsArgs,
+  deps: AssistantChatListingDeps
+): Promise<AssistantChats> {
+  const [orca, listing] = await Promise.all([
+    listOrcaAssistantChats(runtime, assistant),
+    readListing(assistant, args, deps)
+  ])
+  const listed: ListedAgentChat[] = listing?.pages?.flatMap((page) => page.sessions) ?? []
+  return mergeAssistantChats({
+    orca,
+    listed,
+    hasMore: listing === null || listing.pages?.at(-1)?.nextCursor != null,
+    listingFailed: listing?.failed === true
+  })
+}
+
+export function forgetAssistantChatListing(assistantId: string): void {
+  listings.delete(assistantId)
+  inFlight.delete(assistantId)
 }
