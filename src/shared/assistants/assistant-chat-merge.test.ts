@@ -27,4 +27,20 @@ describe('mergeAssistantChats', () => {
       ['agent-3', null, 'Third']
     ])
   })
+
+  it('opens an agent chat Orca already took over, even one closed before its first turn', () => {
+    const adopted: AssistantChatRow = {
+      ...orcaChat,
+      key: 'agent-3',
+      sessionId: 'orca-2',
+      providerSessionId: 'agent-3',
+      lastAsked: null,
+      open: false
+    }
+    const merged = mergeAssistantChats({ ...base, quiet: [adopted] })
+    expect(merged.recent.find((row) => row.key === 'agent-3')?.sessionId).toBe('orca-2')
+    // Quiet chats no agent lists stay out.
+    const alone = mergeAssistantChats({ ...base, listed: [], quiet: [adopted] })
+    expect(alone.recent.map((row) => row.key)).toEqual(['agent-2'])
+  })
 })

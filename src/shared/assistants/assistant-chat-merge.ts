@@ -6,6 +6,8 @@ export type ListedAgentChat = { sessionId: string; title: string | null; updated
  *  the agent lists is one row. */
 export function mergeAssistantChats(input: {
   orca: readonly AssistantChatRow[]
+  /** Orca chats shown only as the agent row they hold: closed before their first turn. */
+  quiet?: readonly AssistantChatRow[]
   listed: readonly ListedAgentChat[]
   hasMore: boolean
   listingFailed: boolean
@@ -14,8 +16,9 @@ export function mergeAssistantChats(input: {
   for (const row of input.orca) {
     rows.set(row.key, row)
   }
+  const quiet = new Map((input.quiet ?? []).map((row) => [row.key, row]))
   for (const listed of input.listed) {
-    const known = rows.get(listed.sessionId)
+    const known = rows.get(listed.sessionId) ?? quiet.get(listed.sessionId)
     if (known) {
       rows.set(listed.sessionId, {
         ...known,
