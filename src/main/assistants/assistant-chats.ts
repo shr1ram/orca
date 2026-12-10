@@ -10,7 +10,7 @@ import {
 } from '../../shared/assistants/assistant-chat-merge'
 import { activeProviderContext } from '../../shared/agent-session/conversation-context/agent-session-provider-context'
 import {
-  listAcpAgentSessions,
+  listAcpAgentSessionPages,
   type AcpListedSessionPage
 } from '../acp/discovery/acp-session-listing'
 import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
@@ -35,7 +35,10 @@ export type AssistantChatsRuntime = Pick<
  *  or a name is left out. */
 export async function listOrcaAssistantChats(
   runtime: AssistantChatsRuntime,
-  assistant: AssistantRecord
+  assistant: AssistantRecord,
+  /** Collects the closed chats left out that hold an agent session: opened from the agent's list,
+   *  say, and closed before a turn. They claim that agent row instead of it being offered again. */
+  quiet?: AssistantChatRow[]
 ): Promise<AssistantChatRow[]> {
   // The records live in the chat host, which opens lazily.
   // A chat host that can't start is an error the row can retry, not an empty history.
@@ -57,12 +60,13 @@ export async function listOrcaAssistantChats(
       continue
     }
     const open = visible.has(record.sessionId)
-    if (!open && !record.lastTurn && !record.conversationName) {
+    const providerSessionId = activeProviderContext(record).head?.handle.nativeId ?? null
+    const unused = !open && !record.lastTurn && !record.conversationName
+    if (unused && !(quiet && providerSessionId)) {
       continue
     }
     // Listed once per /clear lineage, under the live session a click should reveal.
     const lineage = rootOf(record.sessionId)
-    const providerSessionId = activeProviderContext(record).head?.handle.nativeId ?? null
     const row: AssistantChatRow = {
       key: providerSessionId ?? record.sessionId,
       sessionId: record.sessionId,
@@ -71,6 +75,10 @@ export async function listOrcaAssistantChats(
       lastActivityAt: record.lastTurn?.at ?? record.updatedAt,
       lastAsked: record.lastTurn?.prompt ?? null,
       open
+    }
+    if (unused) {
+      quiet?.push(row)
+      continue
     }
     const kept = rows.get(lineage)
     if (!kept || kept.lastActivityAt < row.lastActivityAt) {
@@ -155,14 +163,7 @@ const inFlight = new Map<string, Promise<AgentListing | null>>()
 
 export type AssistantChatListingDeps = {
   folderPath: (assistant: AssistantRecord) => string | null
-  listSessions?: typeof listAcpAgentSessions
-}
-
-function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
-  return Promise.race([
-    work,
-    new Promise<T>((_, reject) => setTimeout(() => reject(new Error('listing_timed_out')), ms))
-  ])
+  listSessions?: typeof listAcpAgentSessionPages
 }
 
 function readListing(
@@ -196,15 +197,17 @@ async function askListing(
   if (!cwd) {
     return cached ?? null
   }
-  const list = deps.listSessions ?? listAcpAgentSessions
+  const list = deps.listSessions ?? listAcpAgentSessionPages
   try {
-    const page = await withTimeout(
-      list(assistant.agent, { cwd, ...(wantsMore ? { cursor: nextCursor } : {}) }),
-      LISTING_WAIT_MS
-    )
-    // A refresh renews the first page and keeps the later ones the user already paged to.
+    // A refresh reads again as many pages as were shown, so their cursors chain; the process is
+    // closed at the deadline, so a silent agent never leaves one running between retries.
     const kept = cached?.pages ?? []
-    const pages = page === null ? null : wantsMore ? [...kept, page] : [page, ...kept.slice(1)]
+    const read = await list(assistant.agent, {
+      cwd,
+      ...(wantsMore ? { cursor: nextCursor } : { count: Math.max(1, kept.length) }),
+      deadlineMs: LISTING_WAIT_MS
+    })
+    const pages = read === null ? null : wantsMore ? [...kept, ...read] : read
     const next = { pages, fetchedAt: Date.now(), failed: false }
     listings.set(assistant.id, next)
     return next
@@ -224,13 +227,15 @@ export async function listAssistantChats(
   args: AssistantChatsArgs,
   deps: AssistantChatListingDeps
 ): Promise<AssistantChats> {
+  const quiet: AssistantChatRow[] = []
   const [orca, listing] = await Promise.all([
-    listOrcaAssistantChats(runtime, assistant),
+    listOrcaAssistantChats(runtime, assistant, quiet),
     readListing(assistant, args, deps)
   ])
   const listed: ListedAgentChat[] = listing?.pages?.flatMap((page) => page.sessions) ?? []
   return mergeAssistantChats({
     orca,
+    quiet,
     listed,
     hasMore: listing === null || listing.pages?.at(-1)?.nextCursor != null,
     listingFailed: listing?.failed === true

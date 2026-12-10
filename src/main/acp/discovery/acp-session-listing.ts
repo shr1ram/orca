@@ -127,6 +127,36 @@ async function withAgentConnection<T>(
   }
 }
 
+/** Up to `count` pages of the conversations `agent` keeps for `cwd`, from `cursor` on, read by one
+ *  short-lived process so every cursor comes from the same listing; null when it is not an ACP
+ *  agent or does not list sessions. */
+export async function listAcpAgentSessionPages(
+  agent: string,
+  input: { cwd: string; cursor?: string; count?: number; deadlineMs?: number },
+  deps: AcpSessionListingDeps = {}
+): Promise<AcpListedSessionPage[] | null> {
+  const deadlineMs = input.deadlineMs ?? LISTING_DEADLINE_MS
+  return withAgentConnection(agent, input.cwd, deps, deadlineMs, async ({ connection }) => {
+    const initialized = await connection.initialize()
+    if (initialized.agentCapabilities?.sessionCapabilities?.list == null) {
+      return null
+    }
+    const pages: AcpListedSessionPage[] = []
+    let cursor = input.cursor
+    do {
+      const page = ListPage.parse(
+        await connection.listSessions({ cwd: input.cwd, ...(cursor ? { cursor } : {}) })
+      )
+      pages.push({
+        sessions: page.sessions.map(listedSession),
+        nextCursor: page.nextCursor ?? null
+      })
+      cursor = page.nextCursor ?? undefined
+    } while (cursor && pages.length < (input.count ?? 1))
+    return pages
+  })
+}
+
 /** One page of the conversations `agent` keeps for `cwd`, from a short-lived process; null when
  *  it is not an ACP agent or does not list sessions. */
 export async function listAcpAgentSessions(
@@ -134,20 +164,7 @@ export async function listAcpAgentSessions(
   input: { cwd: string; cursor?: string; deadlineMs?: number },
   deps: AcpSessionListingDeps = {}
 ): Promise<AcpListedSessionPage | null> {
-  const deadlineMs = input.deadlineMs ?? LISTING_DEADLINE_MS
-  return withAgentConnection(agent, input.cwd, deps, deadlineMs, async ({ connection }) => {
-    const initialized = await connection.initialize()
-    if (initialized.agentCapabilities?.sessionCapabilities?.list == null) {
-      return null
-    }
-    const page = ListPage.parse(
-      await connection.listSessions({
-        cwd: input.cwd,
-        ...(input.cursor ? { cursor: input.cursor } : {})
-      })
-    )
-    return { sessions: page.sessions.map(listedSession), nextCursor: page.nextCursor ?? null }
-  })
+  return (await listAcpAgentSessionPages(agent, input, deps))?.[0] ?? null
 }
 
 /** What `agent` replays when it reopens `sessionId` (`session/load`), from a short-lived process;
