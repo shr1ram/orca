@@ -131,10 +131,17 @@ export function openAssistantChatRow(assistant: AssistantRecord, chat: Assistant
 
 export async function pinAssistantChat(
   assistant: AssistantRecord,
-  chat: Pick<AssistantChatRow, 'key' | 'title' | 'lastAsked'>,
+  chat: Pick<AssistantChatRow, 'key' | 'title' | 'lastAsked' | 'sessionId' | 'providerSessionId'>,
   pinned: boolean
 ): Promise<void> {
+  const aliases = [chat.sessionId, chat.providerSessionId].filter((id): id is string => !!id)
   await window.api.assistants
-    .pinChat({ id: assistant.id, key: chat.key, title: chat.title ?? chat.lastAsked, pinned })
+    .pinChat({
+      id: assistant.id,
+      key: chat.key,
+      title: chat.title ?? chat.lastAsked,
+      pinned,
+      aliases
+    })
     .catch(failed)
 }
