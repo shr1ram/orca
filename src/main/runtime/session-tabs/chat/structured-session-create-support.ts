@@ -12,7 +12,7 @@ import {
   resolveCommittedStructuredAgentSessionAdoptionIntent,
   requireUnownedStructuredAgentSessionAdoption,
   resolveStructuredAgentSessionAdoptionForCreate,
-  structuredAgentSessionAdoptAttach,
+  transcriptAdoptFields,
   type StructuredAgentSessionCreateIntentInput
 } from '../../agent-session/ownership/structured-agent-session-create-adoption'
 import type { AgentSessionAttachParams } from '../../../native-chat/agent-session-wire/acquisition/structured-agent-session-attach'
@@ -20,7 +20,7 @@ import { resolveHostStructuredAgentLaunchEnvironment } from '../../agent-session
 import { structuredAgentCreateSupportAt } from '../../agent-session/launch/structured-agent-create-support-at'
 import { structuredAgentRuntimeMetadata } from '../../agent-session/installation/structured-agent-runtime-metadata'
 import { acpAgentReplaysOnLoad } from '../../../acp/launch/acp-launch-registry'
-import { prepareAcpReplayAdoption } from '../../../acp/history/acp-replay-adoption'
+import { acpReplayAdoptFields } from '../../../acp/history/acp-replay-adoption'
 import { structuredLaunchSeedOptions } from '../../../../shared/native-chat/input/session-options/native-chat-session-option-defaults'
 import { hasPersistedStructuredAgentSessionStore as hasPersistedStructuredAgentSessionStoreOnDisk } from '../../agent-session/records/agent-session-record-store-slot'
 import { ensureStructuredAgentSessionHostUnlessRefused } from '../../agent-session/installation/structured-agent-session-host-refusal'
@@ -170,12 +170,8 @@ export abstract class OrcaRuntimeWithGetStructuredAgentSessionCreateSupport exte
     // importer adopts.
     const transcriptImport = structuredAgentRuntimeMetadata(input.agent)?.transcriptImport
     // An ACP agent without one reopens the conversation itself: `session/load` replays it.
-    const replaysOnLoad = !transcriptImport && acpAgentReplaysOnLoad(input.agent)
-    if (
-      !resolveAccountHome ||
-      !support.supported ||
-      (input.resumeFrom && !transcriptImport && !replaysOnLoad)
-    ) {
+    const resumes = Boolean(transcriptImport) || acpAgentReplaysOnLoad(input.agent)
+    if (!resolveAccountHome || !support.supported || (input.resumeFrom && !resumes)) {
       throw agentSessionRefusalError('structured_agent_session_unsupported', {
         reason: 'hostUnsupported',
         ...(support.installation ? { agentInstallation: support.installation } : {})
@@ -248,29 +244,16 @@ export abstract class OrcaRuntimeWithGetStructuredAgentSessionCreateSupport exte
       agent: input.agent,
       accountHome: adoption ? adoption.accountHome : selectedAccountHome,
       ...(options ? { options } : {}),
-      ...(input.resumeFrom && replaysOnLoad
-        ? { adopt: await prepareAcpReplayAdoption(definition, input, workspaceCwd) }
-        : {}),
-      ...(input.resumeFrom && adoption
-        ? {
-            adopt: structuredAgentSessionAdoptAttach({
-              definition,
-              handleNamesTranscript: transcriptImport!.handleNamesTranscript,
-              ...(input.agent === 'codex'
-                ? {
-                    conversationStore:
-                      transcriptImport!.conversationStore({
-                        accountHome: adoption.accountHome,
-                        launchEnv
-                      }) ?? undefined
-                  }
-                : {}),
-              transcriptPath: adoption.transcriptPath,
-              providerSessionId: input.resumeFrom.providerSessionId,
-              workspaceCwd: adoption.folder,
-              conversationName: adoption.conversationName
-            })
-          }
+      ...(await acpReplayAdoptFields(definition, input, workspaceCwd, Boolean(transcriptImport))),
+      ...(input.resumeFrom && adoption && transcriptImport
+        ? transcriptAdoptFields(
+            definition,
+            input.agent,
+            transcriptImport,
+            adoption,
+            input.resumeFrom,
+            launchEnv
+          )
         : {}),
       ...(adoption && adoption.folder !== workspaceCwd
         ? { hostLaunchDirectory: adoption.folder }

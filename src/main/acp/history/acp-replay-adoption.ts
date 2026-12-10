@@ -1,7 +1,7 @@
 import type { AgentSessionProviderHandle } from '../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
 import type { AgentSessionAttachParams } from '../../native-chat/agent-session-wire/acquisition/structured-agent-session-attach'
 import { readAcpSessionReplay } from '../discovery/acp-session-listing'
-import { acpLaunchSpecFor } from '../launch/acp-launch-registry'
+import { acpAgentReplaysOnLoad, acpLaunchSpecFor } from '../launch/acp-launch-registry'
 import { acpReplayJournalItems, acpReplayPendingItem } from './acp-replay-import'
 
 const REPLAY_WAIT_MS = 15_000
@@ -72,4 +72,16 @@ export async function prepareAcpReplayAdoption(
           )
         ]
   }
+}
+
+/** The chat create's `adopt` for an ACP conversation taken over by its session id; none otherwise. */
+export async function acpReplayAdoptFields(
+  definition: Parameters<typeof prepareAcpReplayAdoption>[0],
+  create: Parameters<typeof prepareAcpReplayAdoption>[1],
+  cwd: string,
+  hasTranscriptImport: boolean
+): Promise<Pick<AgentSessionAttachParams, 'adopt'>> {
+  return create.resumeFrom && !hasTranscriptImport && acpAgentReplaysOnLoad(definition.agent)
+    ? { adopt: await prepareAcpReplayAdoption(definition, create, cwd) }
+    : {}
 }
