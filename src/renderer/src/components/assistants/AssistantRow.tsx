@@ -19,6 +19,8 @@ import { folderWorkspaceKey } from '../../../../shared/workspace/identity/worksp
 import { useStructuredChatTabNames } from '@/runtime/native-chat/naming/structured-chat-name-observation'
 import { newAssistantChat, unpinAssistant } from './assistant-actions'
 import { AssistantChatList } from './AssistantChatList'
+import { useAssistantGridDrag } from './use-assistant-grid-drag'
+import { AddToGridViewMenuItem } from '@/components/sidebar/workspace-actions/context-menu/AddToGridViewMenuItem'
 
 const NEEDS_YOU = { kind: 'needs', count: 1 } as const
 // Read only, for this workspace's tab labels.
@@ -56,6 +58,7 @@ export function AssistantRow({ assistant }: { assistant: AssistantRecord }): Rea
   )
   const agentLabel = getAgentLabel(assistant.agent)
   const label = folder ? `${agentLabel} (${folder})` : agentLabel
+  const gridDrag = useAssistantGridDrag(workspaceId)
 
   return (
     <div data-assistant-row={assistant.id}>
@@ -65,7 +68,8 @@ export function AssistantRow({ assistant }: { assistant: AssistantRecord }): Rea
           aria-expanded={open}
           aria-label={t('assistants.toggleChats', 'Show {{name}} chats', { name: label })}
           className="flex min-w-0 flex-1 items-center gap-1.5 text-left text-sm"
-          onClick={() => setOpen((value) => !value)}
+          onPointerDown={gridDrag.onPointerDown}
+          onClick={() => !gridDrag.wasDragged() && setOpen((value) => !value)}
         >
           <ChevronRight
             className={cn('size-3 shrink-0 text-muted-foreground', open && 'rotate-90')}
@@ -94,6 +98,7 @@ export function AssistantRow({ assistant }: { assistant: AssistantRecord }): Rea
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
+            <AddToGridViewMenuItem worktreeId={workspaceId} disabled={false} />
             <DropdownMenuItem onSelect={() => void unpinAssistant(assistant)}>
               {t('assistants.unpin', 'Remove from sidebar')}
             </DropdownMenuItem>
