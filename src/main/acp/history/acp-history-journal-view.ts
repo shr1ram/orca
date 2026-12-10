@@ -250,7 +250,9 @@ export async function readAcpHistoryBodies(
     physicalCursor: AgentJournalCursor
     admits: (item: AgentJournalRenderItem) => boolean
   },
-  keys: readonly string[]
+  keys: readonly string[],
+  /** Status rows the catch-up itself owns (the pending-history row), readable so it can drop them. */
+  ownStatusKeys: ReadonlySet<string> = new Set()
 ) {
   if (keys.length === 0) {
     return { read: () => null, canonical: new Map<string, string>() }
@@ -265,7 +267,11 @@ export async function readAcpHistoryBodies(
     throw new Error('stale-history')
   }
   return {
-    read: itemReader(saved, baseline.admits),
+    read: itemReader(
+      saved,
+      (item) =>
+        baseline.admits(item) || (ownStatusKeys.has(item.itemId) && item.body.kind === 'status')
+    ),
     canonical: saved.canonical
   }
 }
