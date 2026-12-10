@@ -16,16 +16,40 @@ const listed = [
   { sessionId: 'agent-2', title: 'Second', updatedAt: 200 },
   { sessionId: 'agent-3', title: 'Third', updatedAt: 100 }
 ]
-const base = { orca: [orcaChat], listed, hasMore: false, listingFailed: false }
+const base = {
+  orca: [orcaChat],
+  listed,
+  pins: [],
+  agentLists: true,
+  hasMore: false,
+  listingFailed: false
+}
 
 describe('mergeAssistantChats', () => {
-  it('shows a chat the agent lists and Orca opened once, under the agent title, newest first', () => {
-    const merged = mergeAssistantChats(base)
-    expect(merged.recent.map((row) => [row.key, row.sessionId, row.title])).toEqual([
-      ['agent-1', null, 'First'],
-      ['agent-2', 'orca-1', 'Second'],
-      ['agent-3', null, 'Third']
+  it('shows a chat the agent lists and Orca opened once, newest first, pins first in pin order', () => {
+    const merged = mergeAssistantChats({
+      ...base,
+      pins: [
+        { key: 'agent-3', title: 'Third' },
+        { key: 'orca-1', title: 'hello' }
+      ]
+    })
+    expect(merged.pinned.map((row) => [row.key, row.sessionId, row.title])).toEqual([
+      ['agent-3', null, 'Third'],
+      ['agent-2', 'orca-1', 'Second']
     ])
+    expect(merged.recent.map((row) => row.key)).toEqual(['agent-1'])
+  })
+
+  it('marks a pin gone only once the agent listed everything', () => {
+    const pins = [{ key: 'agent-9', title: 'Old' }]
+    const partial = mergeAssistantChats({ ...base, pins, hasMore: true })
+    expect(partial.pinned[0]).toMatchObject({ providerSessionId: 'agent-9', title: 'Old' })
+    expect(partial.pinned[0].missing).toBeUndefined()
+    expect(mergeAssistantChats({ ...base, pins, listingFailed: true }).pinned[0].missing).toBe(
+      undefined
+    )
+    expect(mergeAssistantChats({ ...base, pins }).pinned[0].missing).toBe(true)
   })
 
   it('opens an agent chat Orca already took over, even one closed before its first turn', () => {

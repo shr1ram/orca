@@ -237,6 +237,9 @@ export async function listAssistantChats(
     orca,
     quiet,
     listed,
+    pins: assistant.pinnedChats ?? [],
+    // Not asked yet: a pin may still be listed, so none shows as gone.
+    agentLists: listing === null || listing.pages !== null,
     hasMore: listing === null || listing.pages?.at(-1)?.nextCursor != null,
     listingFailed: listing?.failed === true
   })
@@ -245,4 +248,15 @@ export async function listAssistantChats(
 export function forgetAssistantChatListing(assistantId: string): void {
   listings.delete(assistantId)
   inFlight.delete(assistantId)
+}
+
+/** The pin key and title of one of an assistant's Orca chats, for pinning it from its tab. */
+export async function assistantChatPinKey(
+  runtime: AssistantChatsRuntime,
+  assistant: AssistantRecord,
+  sessionId: string
+): Promise<{ key: string; title: string | null } | null> {
+  const rows = await listOrcaAssistantChats(runtime, assistant)
+  const row = rows.find((entry) => entry.sessionId === sessionId)
+  return row ? { key: row.key, title: row.title ?? row.lastAsked } : null
 }
