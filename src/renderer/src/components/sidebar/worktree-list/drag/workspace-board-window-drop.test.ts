@@ -8,6 +8,12 @@ import { flushWorktreePointerDragFrame } from './pointer-flush'
 import type { WorktreeDropCommitContext } from './drop-commit-context'
 import type { WorktreePointerDrag } from './row-state'
 
+// With the grid view available the board previews only from its button; these cases cover upstream's drag-start preview.
+vi.mock('@/lib/workspace/grid-view/grid-view-store', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  canUseGridView: () => false
+}))
+
 function mountBoardDom(): { sheet: HTMLDivElement; cleanup: () => void } {
   const sheet = document.createElement('div')
   sheet.setAttribute('data-workspace-board-sheet', '')
@@ -71,6 +77,7 @@ function makeDrag(): WorktreePointerDrag {
     previewOffsetX: 0,
     previewOffsetY: 0,
     workspaceBoardDragPreviewRequested: false,
+    workspaceBoardButtonDwellTimer: null,
     frameId: null,
     reorderIntent: null,
     latestBoardDropTarget: null,
