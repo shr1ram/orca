@@ -20,12 +20,12 @@ function makeCreateSupportCtx(supported = true) {
 }
 
 describe('handleStructuredAgentSessionCreateSupport', () => {
-  it('declines resumeFrom with hostUnsupported when the agent has no transcript importer', async () => {
+  it('declines resumeFrom with hostUnsupported when the agent has no transcript importer and no ACP reopen', async () => {
     const { ctx, assertWriters, assertFolder } = makeCreateSupportCtx(true)
     const reply = await handleStructuredAgentSessionCreateSupport(
       {
         worktree: 'id:wt-1',
-        agent: 'cursor',
+        agent: 'aider',
         resumeFrom: { providerSessionId: 'session-1' }
       },
       ctx

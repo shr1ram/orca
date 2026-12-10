@@ -220,6 +220,13 @@ export function acpLaunchSpecFor(agent: string): AcpLaunchSpec | null {
 }
 
 /** True when the CLI meets the agent's launch floor and failed only Auto's higher version gate. */
+/** An ACP agent Orca has no transcript importer for reopens a conversation it lists by
+ *  `session/load`, which replays it, so a chat can take it over by its session id alone. */
+export function acpAgentReplaysOnLoad(agent: string): boolean {
+  const spec = acpLaunchSpecFor(agent)
+  return spec !== null && spec.transcriptImport === null
+}
+
 export function acpAutoVersionFallbackAllowed(
   agent: string,
   installed: string,

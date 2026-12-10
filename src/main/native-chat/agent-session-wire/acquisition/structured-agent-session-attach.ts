@@ -1,3 +1,4 @@
+import type { JournalReplacementItem } from '../../agent-session-journal/context-epochs/journal-epoch-replacement'
 import type { JournalSqlForkCopy } from '../../agent-session-journal/journal-sql-fork-copy'
 import type { NativeCopyOrigin } from '../../agent-session-journal/context-epochs/journal-history-origin'
 import { activeProviderContext } from '../../../../shared/agent-session/conversation-context/agent-session-provider-context'
@@ -78,6 +79,10 @@ export type AgentSessionAttachParams = {
     source?: AdoptedTranscriptSource
     /** The source conversation's title; derived, so not part of the attach fingerprint. */
     conversationName?: string
+    /** An ACP agent replays the conversation on `session/load`; no transcript is read. */
+    replaysOnLoad?: true
+    /** What its replay held when the chat was created, imported in place of a transcript. */
+    replayedItems?: JournalReplacementItem[]
   }
 }
 

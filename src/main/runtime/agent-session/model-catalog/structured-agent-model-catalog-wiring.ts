@@ -21,6 +21,7 @@ import type {
 import type { StructuredAgentRegistry } from '../../../native-chat/agent-session-wire/providers/structured-agent-registry'
 import { agentDrivesSession } from '../../../native-chat/agent-session-wire/providers/structured-agent-session-provider-support'
 import { createStructuredAgentEnvironmentResolvers } from '../environment/structured-agent-shell-environment'
+import { bindAcpSessionListingContext } from '../../../acp/discovery/acp-session-listing'
 import {
   STRUCTURED_AGENT_RUNTIME_METADATA,
   structuredAgentRuntimeMetadata
@@ -154,9 +155,14 @@ async function constructCatalogOwner(
 ): Promise<CatalogOwner> {
   await attachAgentModelCatalogPersistenceOnce(deps.stateDirectory)
   const environment = createStructuredAgentEnvironmentResolvers(deps)
-  const unbind = environment.bindCatalogSources(
+  const unbindSources = environment.bindCatalogSources(
     STRUCTURED_AGENT_RUNTIME_METADATA.map(({ definition }) => definition.agent)
   )
+  const unbindListing = bindAcpSessionListingContext({ deps, environment })
+  const unbind = () => {
+    unbindListing()
+    unbindSources()
+  }
   let access: SessionAccess | null = null
   let stopped = false
   try {
