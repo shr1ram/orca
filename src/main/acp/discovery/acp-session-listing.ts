@@ -11,7 +11,7 @@ import {
   type AcpAgentConnection,
   type AcpAgentConnectionOptions
 } from '../process/acp-agent-connection'
-import type { AcpLoadHistoryFrame } from '../history/acp-history-replay'
+import { AcpLoadHistory, type AcpLoadHistoryFrame } from '../history/acp-history-replay'
 import type { ProviderProcessLaunch } from '../../provider-process/provider-process-launch'
 
 /** One conversation the agent keeps, as its `session/list` names it. */
@@ -68,11 +68,17 @@ function listedSession(raw: {
 
 type OpenedConnection = { connection: ListingConnection; env: Record<string, string> }
 
-// A short-lived process of `agent` launched exactly as its chats are, closed after `use`.
+/** How long a short-lived process may take to answer before it is closed. */
+const LISTING_DEADLINE_MS = 10_000
+const REPLAY_DEADLINE_MS = 15_000
+
+// A short-lived process of `agent` launched exactly as its chats are, closed after `body` or at
+// `deadlineMs`, whichever comes first: an agent that never answers must not outlive its caller.
 async function withAgentConnection<T>(
   agent: string,
   cwd: string,
   deps: AcpSessionListingDeps,
+  deadlineMs: number,
   body: (opened: OpenedConnection) => Promise<T>
 ): Promise<T | null> {
   const baseSpec = acpLaunchSpecFor(agent)
@@ -109,9 +115,14 @@ async function withAgentConnection<T>(
     },
     { clientInfo: acpClientInfo(spec) }
   )
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error('acp_agent_unresponsive')), deadlineMs)
+  })
   try {
-    return await body({ connection, env })
+    return await Promise.race([body({ connection, env }), deadline])
   } finally {
+    clearTimeout(timer)
     await connection.close().catch(() => {})
   }
 }
@@ -120,10 +131,11 @@ async function withAgentConnection<T>(
  *  it is not an ACP agent or does not list sessions. */
 export async function listAcpAgentSessions(
   agent: string,
-  input: { cwd: string; cursor?: string },
+  input: { cwd: string; cursor?: string; deadlineMs?: number },
   deps: AcpSessionListingDeps = {}
 ): Promise<AcpListedSessionPage | null> {
-  return withAgentConnection(agent, input.cwd, deps, async ({ connection }) => {
+  const deadlineMs = input.deadlineMs ?? LISTING_DEADLINE_MS
+  return withAgentConnection(agent, input.cwd, deps, deadlineMs, async ({ connection }) => {
     const initialized = await connection.initialize()
     if (initialized.agentCapabilities?.sessionCapabilities?.list == null) {
       return null
@@ -142,20 +154,19 @@ export async function listAcpAgentSessions(
  *  null when it cannot load sessions. */
 export async function readAcpSessionReplay(
   agent: string,
-  input: { cwd: string; sessionId: string },
+  input: { cwd: string; sessionId: string; deadlineMs?: number },
   deps: AcpSessionListingDeps = {}
 ): Promise<AcpLoadHistoryFrame[] | null> {
-  return withAgentConnection(agent, input.cwd, deps, async ({ connection }) => {
+  const deadlineMs = input.deadlineMs ?? REPLAY_DEADLINE_MS
+  return withAgentConnection(agent, input.cwd, deps, deadlineMs, async ({ connection }) => {
     const initialized = await connection.initialize()
     if (!initialized.agentCapabilities?.loadSession) {
       return null
     }
-    const frames: AcpLoadHistoryFrame[] = []
+    // Bounded as a chat's own load is: a history too large to keep is not imported up front.
+    const history = new AcpLoadHistory(input.sessionId)
     const stop = connection.subscribe((event) => {
-      const params = event.kind === 'known' ? event.notification : event.raw
-      if (params.sessionId === input.sessionId) {
-        frames.push({ method: 'session/update', params })
-      }
+      history.keep('session/update', event.kind === 'known' ? event.notification : event.raw)
     })
     try {
       await connection.start({
@@ -167,6 +178,6 @@ export async function readAcpSessionReplay(
     } finally {
       stop()
     }
-    return frames
+    return history.frames()
   })
 }
