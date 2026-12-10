@@ -10,6 +10,7 @@ import { TabRenameInput } from '../strip/TabRenameInput'
 import { TabHoverCard } from '../strip/TabHoverCard'
 import type { SortableTabProps } from './sortable-tab-props'
 
+import { useAppStore } from '@/store'
 import { useAppStoreFields } from '@/store/use-app-store-keys'
 import { getDropIndicatorClasses, getTabRootStateClasses } from '../strip/drop-indicator'
 import { preventMiddleButtonDefault } from '../strip/middle-button-default-guard'
@@ -29,7 +30,7 @@ import {
   terminalTabHasUnreadActivity
 } from './terminal-tab-activity-status'
 import { useTerminalTabActivity } from './use-terminal-tab-activity'
-import { gridTabHasUnread, tabUnreadWashClassName } from './tab-unread-wash'
+import { gridTabHasUnread, showsTabUnreadWash, tabUnreadWashClassName } from './tab-unread-wash'
 import { GridViewCellContext } from '@/lib/workspace/grid-view/grid-view-cell-context'
 import { CLOSE_ALL_CONTEXT_MENUS_EVENT } from '@/lib/overlay-interaction/close-all-context-menus'
 
@@ -89,7 +90,7 @@ export default function SortableTab({
   const statusTabId = nativeChat ? chatPaneAddressTabId(nativeChat.sessionId) : tab.id
   const inGridCell = useContext(GridViewCellContext)
   // Why: agent-completion unread exists even with terminal-attention off; collapse both sources to one primitive so unrelated tabs don't re-render.
-  const hasUnreadActivity = useAppStoreFields(
+  const hasOwnUnreadActivity = useAppStoreFields(
     ['unreadTerminalTabs', 'unreadAgentCompletionPanes'],
     (s) =>
       unread ||
@@ -98,10 +99,13 @@ export default function SortableTab({
         completionTabId: statusTabId,
         unreadTerminalTabs: s.unreadTerminalTabs,
         unreadAgentCompletionPanes: s.unreadAgentCompletionPanes
-      }) ||
-      // A grid cell's tab follows its header: an unacknowledged finished turn is unread too.
-      (inGridCell && gridTabHasUnread(s, tab.worktreeId, statusTabId))
+      })
   )
+  // A grid cell's tab follows its header: an unacknowledged finished turn is unread too.
+  const hasGridCellUnread = useAppStore(
+    (s) => inGridCell && gridTabHasUnread(s, tab.worktreeId, statusTabId, isActive)
+  )
+  const hasUnreadActivity = hasOwnUnreadActivity || hasGridCellUnread
   const { activityStatus, programProgress } = useTerminalTabActivity({
     id: statusTabId,
     title: signalTitle ?? tab.title,
@@ -242,7 +246,12 @@ export default function SortableTab({
         }
       }}
     >
-      {showUnreadActivity && (
+      {showsTabUnreadWash({
+        hasUnread: hasUnreadActivity,
+        editing: isEditing,
+        live: isTerminalTabActivityLive(activityStatus),
+        inGridCell
+      }) && (
         // Why: a real DOM child keeps both drop-indicator pseudo-elements free and pointer events reaching the tab.
         <span
           aria-hidden
