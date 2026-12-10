@@ -1,5 +1,6 @@
 import { useAppStore } from '@/store'
 import { activateGridCell } from './grid-view-activation'
+import { getShownWorkspaceIds, gridViewStore } from './grid-view-core-store'
 
 /** Focus this soon after a trusted press or key (a click, Tab) is the user's own move into a cell. */
 const USER_INPUT_WINDOW_MS = 1000
@@ -26,8 +27,13 @@ if (typeof window !== 'undefined') {
  * restoring, a deferred focus request, output) must never switch the active cell; it is logged.
  */
 export function activateGridCellFromFocus(workspaceId: string, now: number = Date.now()): boolean {
-  // Focus inside the active cell (its terminal restoring, a deferred focus) changes nothing.
-  if (useAppStore.getState().activeWorktreeId === workspaceId) {
+  const { activeWorktreeId } = useAppStore.getState()
+  // Focus inside the active cell (its terminal restoring, a deferred focus) changes nothing, and
+  // outside a grid on screen (grid view off or closed) focus behaves as it always has.
+  if (
+    activeWorktreeId === workspaceId ||
+    !getShownWorkspaceIds(gridViewStore.getState(), activeWorktreeId).includes(workspaceId)
+  ) {
     return true
   }
   if (now - lastUserInputAt > USER_INPUT_WINDOW_MS) {
