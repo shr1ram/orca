@@ -1,7 +1,8 @@
 import { ipcRenderer } from 'electron'
 import type {
   AssistantAddArgs,
-  AssistantChatRow,
+  AssistantChats,
+  AssistantChatsArgs,
   AssistantRecord,
   AssistantRemoveArgs
 } from '../../../shared/assistants/assistant-types'
@@ -9,7 +10,7 @@ import type {
 export type AssistantsApi = {
   add: (args: AssistantAddArgs) => Promise<AssistantRecord>
   remove: (args: AssistantRemoveArgs) => Promise<void>
-  chats: (args: { id: string }) => Promise<AssistantChatRow[]>
+  chats: (args: AssistantChatsArgs) => Promise<AssistantChats>
   openChat: (args: { id: string; sessionId: string }) => Promise<void>
 }
 
