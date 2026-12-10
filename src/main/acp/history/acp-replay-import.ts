@@ -76,13 +76,22 @@ export function acpReplayPendingItem(
   text: string
 ): JournalReplacementItem {
   return {
-    identity: createLegacyProviderTimelineIdentityScheme({ agent, sessionId }).item({
-      namespace: providerSessionId,
-      key: { source: 'provider', value: 'replay-pending' },
-      family: 'item',
-      thread: providerSessionId
-    }),
+    identity: acpReplayPendingIdentity(agent, sessionId, providerSessionId),
     body: { kind: 'status', text },
     ownerFence: 0
   }
+}
+
+/** The pending row's identity, which a later catch-up removes once the history arrives. */
+export function acpReplayPendingIdentity(
+  agent: AgentType,
+  sessionId: string,
+  providerSessionId: string
+): JournalReplacementItem['identity'] {
+  return createLegacyProviderTimelineIdentityScheme({ agent, sessionId }).item({
+    namespace: providerSessionId,
+    key: { source: 'provider', value: 'replay-pending' },
+    family: 'item',
+    thread: providerSessionId
+  })
 }

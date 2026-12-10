@@ -28,6 +28,7 @@ import {
   readAcpHistoryJournal
 } from './acp-history-journal-view'
 import { acpAgentName } from '../session/acp-structured-agent-definitions'
+import { acpReplayPendingIdentity, withReplayMessageIds } from './acp-replay-import'
 
 export type AcpHistoryCatchUpInput = AcpHistoryScope & {
   frames: readonly AcpLoadHistoryFrame[]
@@ -41,6 +42,12 @@ export type AcpHistoryCatchUpInput = AcpHistoryScope & {
 /** Optional history work owns no sends; one checked runner settlement lands all changed bodies. */
 export async function catchUpAcpHistory(input: AcpHistoryCatchUpInput): Promise<void> {
   let candidates: AcpHistoryCandidate[] = []
+  const pendingIdentity = acpReplayPendingIdentity(
+    input.agent,
+    input.sessionId,
+    input.providerSessionId
+  )
+  const pendingKey = agentJournalItemKey(pendingIdentity)
   await runHistoryCatchUp({
     agentName: acpAgentName(input.agent),
     scope: 'acp-history-catch-up',
@@ -53,7 +60,10 @@ export async function catchUpAcpHistory(input: AcpHistoryCatchUpInput): Promise<
     readView: (history) => readAcpHistoryJournal(input, history, candidates),
     prepare: async ({ view, history, check, yieldTurn }) => {
       // Derive source keys once without saved facts, then capture before any saved read or yield.
-      candidates = acpHistoryTurns(input.frames, input.identity, check)
+      // Same message identity as the up-front import, so a later load matches what it wrote.
+      const frames =
+        input.identity === 'user-message-id' ? withReplayMessageIds(input.frames) : input.frames
+      candidates = acpHistoryTurns(frames, input.identity, check)
         .filter((turn): turn is AcpIdentifiedHistoryTurn => turn.turn !== null)
         .map((source) => ({
           source,
@@ -87,10 +97,14 @@ export async function catchUpAcpHistory(input: AcpHistoryCatchUpInput): Promise<
       const { read, canonical } = await readAcpHistoryBodies(
         history,
         baseline,
-        planned.flatMap(({ source, items }) => [
-          acpHistoryDividerKey(input, source.turn),
-          ...items.map((item) => agentJournalItemKey(item.identity))
-        ])
+        [
+          pendingKey,
+          ...planned.flatMap(({ source, items }) => [
+            acpHistoryDividerKey(input, source.turn),
+            ...items.map((item) => agentJournalItemKey(item.identity))
+          ])
+        ],
+        new Set([pendingKey])
       )
       const desired = new Map<
         string,
@@ -150,6 +164,10 @@ export async function catchUpAcpHistory(input: AcpHistoryCatchUpInput): Promise<
           )
         }
         await yieldTurn()
+      }
+      // The history arrived, so the row promising it goes.
+      if (planned.length > 0 && read(pendingKey)) {
+        compose({ kind: 'tombstone', identity: pendingIdentity })
       }
       const writes: { key: string; entry: HistoryCatchUpBatchEntry }[] = []
       let checked = 0
