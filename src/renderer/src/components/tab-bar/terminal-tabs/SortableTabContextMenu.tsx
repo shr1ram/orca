@@ -16,6 +16,7 @@ import { CopyTabIdMenuItem } from '../pane-actions/CopyTabIdMenuItem'
 import { useAllowAutoClose } from './use-allow-auto-close'
 import { CloseSplitPaneMenuItem } from '../pane-actions/CloseSplitPaneMenuItem'
 import { TabColorPickerRow } from './TabColorPickerRow'
+import { AssistantChatPinMenuItem } from '@/components/assistants/AssistantChatPinMenuItem'
 
 type SortableTabContextMenuProps = {
   tab: Pick<TerminalTab, 'id' | 'worktreeId' | 'color'>
@@ -144,6 +145,9 @@ export function SortableTabContextMenu({
             ? t('auto.components.tab.bar.SortableTabContextMenu.417722e9c2', 'Unpin Tab')
             : t('auto.components.tab.bar.SortableTabContextMenu.60f958ec75', 'Pin Tab')}
         </ContextMenuItem>
+      ) : null}
+      {nativeChat ? (
+        <AssistantChatPinMenuItem workspaceId={tab.worktreeId} sessionId={nativeChat.sessionId} />
       ) : null}
       {onAllowAutoClose ? (
         <ContextMenuItem onSelect={onAllowAutoClose}>

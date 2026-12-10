@@ -6,7 +6,12 @@ export type AssistantRecord = {
   id: string
   agent: TuiAgent
   folderWorkspaceId: string
+  /** Chats kept at the top of its list, in pin order. */
+  pinnedChats?: AssistantPinnedChat[]
 }
+
+/** A pinned chat by its row key, with the title it had, shown when the agent no longer lists it. */
+export type AssistantPinnedChat = { key: string; title: string | null }
 
 export type AssistantSettings = {
   /** Pinned assistants, in sidebar order. */
@@ -18,7 +23,7 @@ export type AssistantRemoveArgs = { id: string }
 
 /** One conversation of an assistant: an Orca chat, one its agent lists, or both. */
 export type AssistantChatRow = {
-  /** The agent's own session id when known, else the Orca chat's. */
+  /** The agent's own session id when known, else the Orca chat's; pins use it. */
   key: string
   /** The Orca chat, by its live session after any /clear; null until Orca opens it. */
   sessionId: string | null
@@ -29,10 +34,13 @@ export type AssistantChatRow = {
   lastAsked: string | null
   /** Has a tab now; a closed one reopens through `assistants:openChat`. */
   open: boolean
+  /** Pinned, but neither Orca nor the agent has it any more. */
+  missing?: true
 }
 
 export type AssistantChats = {
-  /** Newest first. */
+  pinned: AssistantChatRow[]
+  /** Unpinned, newest first. */
   recent: AssistantChatRow[]
   /** The agent has more of its chats to list. */
   hasMore: boolean

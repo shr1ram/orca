@@ -10,9 +10,11 @@ import type { ProjectGroup } from '../../shared/project/groups/project-group-typ
 import type { FolderWorkspaceCreateResult } from '../../shared/folder-workspaces/folder-workspace-create'
 import type { FolderWorkspace } from '../../shared/folder-workspaces/folder-workspace-types'
 import type { RuntimeGroupFolderCreateInput } from '../runtime/workspaces/creation/runtime-group-folder-setup'
+import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
 import { agentHostName } from '../../shared/agent-launch/catalog/agent-host-name'
 import { assistantsRootFolder, isAssistantsProjectGroup } from './assistants-root'
 import {
+  assistantChatPinKey,
   forgetAssistantChatListing,
   listAssistantChats,
   openAssistantChat,
@@ -46,6 +48,17 @@ const AddArgs = lazyZodSchema(() =>
 const RemoveArgs = lazyZodSchema(() => z.object({ id: z.string().min(1) }))
 const ChatsArgs = lazyZodSchema(() =>
   z.object({ id: z.string().min(1), refresh: z.boolean().optional(), more: z.boolean().optional() })
+)
+const ChatPinArgs = lazyZodSchema(() =>
+  z.object({ sessionId: z.string().min(1), workspaceId: z.string().min(1) })
+)
+const PinChatArgs = lazyZodSchema(() =>
+  z.object({
+    id: z.string().min(1),
+    key: z.string().min(1),
+    title: z.string().nullable(),
+    pinned: z.boolean()
+  })
 )
 const OpenChatArgs = lazyZodSchema(() =>
   z.object({ id: z.string().min(1), sessionId: z.string().min(1) })
@@ -133,6 +146,27 @@ export function removeAssistant(store: AssistantStore, rawArgs: unknown): void {
   )
 }
 
+/** Pins one of an assistant's chats at the end of its pins, or unpins it. */
+export function pinAssistantChat(store: AssistantStore, rawArgs: unknown): void {
+  const { id, key, title, pinned } = PinChatArgs.parse(rawArgs)
+  const assistants = store.getSettings().assistants ?? []
+  if (!assistants.some((entry) => entry.id === id)) {
+    throw new Error('assistant_not_found')
+  }
+  store.updateSettings(
+    {
+      assistants: assistants.map((entry) => {
+        if (entry.id !== id) {
+          return entry
+        }
+        const others = (entry.pinnedChats ?? []).filter((pin) => pin.key !== key)
+        return { ...entry, pinnedChats: pinned ? [...others, { key, title }] : others }
+      })
+    },
+    { notifyListeners: true }
+  )
+}
+
 /** Replaces any earlier handler: macOS registers again when it recreates the window. */
 function handle(channel: string, listener: (args: unknown) => unknown): void {
   ipcMain.removeHandler(channel)
@@ -151,6 +185,24 @@ export function registerAssistantHandlers(
       folderPath: (assistant) =>
         store.getFolderWorkspace(assistant.folderWorkspaceId)?.folderPath ?? null
     })
+  })
+  handle('assistants:pinChat', (raw) => pinAssistantChat(store, raw))
+  // The assistant whose folder holds this chat, and the chat's pin, for its tab menu.
+  handle('assistants:chatPin', async (raw) => {
+    const { sessionId, workspaceId } = ChatPinArgs.parse(raw)
+    const assistant = store
+      .getSettings()
+      .assistants?.find((entry) => folderWorkspaceKey(entry.folderWorkspaceId) === workspaceId)
+    const pin = assistant ? await assistantChatPinKey(runtime, assistant, sessionId) : null
+    return assistant && pin
+      ? {
+          id: assistant.id,
+          ...pin,
+          pinned: (assistant.pinnedChats ?? []).some(
+            (entry) => entry.key === pin.key || entry.key === sessionId
+          )
+        }
+      : null
   })
   handle('assistants:openChat', (raw) => {
     const args = OpenChatArgs.parse(raw)

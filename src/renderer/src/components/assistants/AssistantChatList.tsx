@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
+import { Pin, PinOff } from 'lucide-react'
 import { cn } from '@/lib/class-names'
 import { useTranslate } from '@/i18n/use-translate'
 import type {
@@ -6,11 +7,11 @@ import type {
   AssistantChats,
   AssistantRecord
 } from '../../../../shared/assistants/assistant-types'
-import { openAssistantChatRow } from './assistant-actions'
+import { openAssistantChatRow, pinAssistantChat } from './assistant-actions'
 
 const PAGE = 5
 
-/** An assistant's recent chats, five at a time; `changed` bumps after a turn
+/** An assistant's pinned chats, then its recent ones five at a time; `changed` bumps after a turn
  *  or a tab change so the list is read again. */
 export function AssistantChatList({
   assistant,
@@ -46,7 +47,7 @@ export function AssistantChatList({
   // Orca's chats and the agent's last listing at once, then the agent asked again.
   useEffect(() => {
     void read().then(() => read({ refresh: true }))
-  }, [read, changed])
+  }, [read, changed, assistant.pinnedChats])
 
   if (chats === null) {
     return (
@@ -79,7 +80,7 @@ export function AssistantChatList({
       setShown((value) => value + PAGE)
     })
   }
-  const row = (chat: AssistantChatRow): React.JSX.Element => {
+  const row = (chat: AssistantChatRow, pinned: boolean): React.JSX.Element => {
     const title = chat.title ?? chat.lastAsked ?? t('assistants.untitledChat', 'New chat')
     return (
       <div
@@ -88,26 +89,50 @@ export function AssistantChatList({
       >
         <button
           type="button"
-          title={title}
+          disabled={chat.missing}
+          title={
+            chat.missing ? t('assistants.chatGone', 'The agent no longer has this chat') : title
+          }
           className={cn(
             'min-w-0 flex-1 truncate px-2 text-left text-xs',
-            !chat.open && 'text-muted-foreground'
+            !chat.open && 'text-muted-foreground',
+            chat.missing && 'line-through opacity-60'
           )}
           onClick={() => openAssistantChatRow(assistant, chat)}
         >
           {title}
         </button>
+        <button
+          type="button"
+          aria-label={
+            pinned ? t('assistants.unpinChat', 'Unpin chat') : t('assistants.pinChat', 'Pin chat')
+          }
+          className="mr-1 hidden shrink-0 text-muted-foreground hover:text-foreground group-hover/chat:block focus-visible:block"
+          onClick={() => void pinAssistantChat(assistant, chat, !pinned)}
+        >
+          {pinned ? <PinOff className="size-3" /> : <Pin className="size-3" />}
+        </button>
       </div>
     )
   }
+  const label = (text: string): React.JSX.Element => (
+    <span className="px-2 pt-1 text-[11px] font-medium text-muted-foreground">{text}</span>
+  )
   return (
     <>
+      {chats.pinned.length > 0 ? (
+        <>
+          {label(t('assistants.pinnedChats', 'Pinned'))}
+          {chats.pinned.map((chat) => row(chat, true))}
+          {label(t('assistants.recentChats', 'Recent'))}
+        </>
+      ) : null}
       {recent.length === 0 ? (
         <span className="px-2 py-1 text-xs text-muted-foreground">
           {t('assistants.noChats', 'No chats yet')}
         </span>
       ) : (
-        recent.map((chat) => row(chat))
+        recent.map((chat) => row(chat, false))
       )}
       {canShowMore ? (
         <button
