@@ -1,3 +1,5 @@
+import type { StructuredAgentTranscriptImport } from '../../../native-chat/conversation-adoption/structured-agent-cli-conversations'
+import type { AgentSessionAccountHome } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
 import {
   agentSessionRefusalError,
   isAgentSessionRefusalError
@@ -207,5 +209,40 @@ export function structuredAgentSessionAdoptAttach(input: {
         : {})
     },
     conversationName: input.conversationName
+  }
+}
+
+/** The create's `adopt` for a conversation taken over through its agent's own transcript. */
+export function transcriptAdoptFields(
+  definition: Parameters<typeof structuredAgentSessionAdoptAttach>[0]['definition'],
+  agent: string,
+  transcriptImport: StructuredAgentTranscriptImport,
+  adoption: {
+    accountHome: AgentSessionAccountHome
+    transcriptPath: string
+    folder: string
+    conversationName?: string
+  },
+  resumeFrom: { providerSessionId: string },
+  launchEnv: NodeJS.ProcessEnv
+): Pick<AgentSessionAttachParams, 'adopt'> {
+  return {
+    adopt: structuredAgentSessionAdoptAttach({
+      definition,
+      handleNamesTranscript: transcriptImport.handleNamesTranscript,
+      ...(agent === 'codex'
+        ? {
+            conversationStore:
+              transcriptImport.conversationStore({
+                accountHome: adoption.accountHome,
+                launchEnv
+              }) ?? undefined
+          }
+        : {}),
+      transcriptPath: adoption.transcriptPath,
+      providerSessionId: resumeFrom.providerSessionId,
+      workspaceCwd: adoption.folder,
+      conversationName: adoption.conversationName
+    })
   }
 }
