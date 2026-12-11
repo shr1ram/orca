@@ -882,6 +882,8 @@
     "connector.slackMirror.set",
     "connector.slackMirror.status",
     "connector.wakeReplyPlace",
+    "customAcpAgent.set",
+    "customAcpAgent.show",
     "desktop.openMobilePairing",
     "desktop.openWindowInBackground",
     "desktopBrowserBridge.attach",

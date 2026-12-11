@@ -32,6 +32,11 @@ export const AGENT_HANDLER_GROUPS: readonly HandlerGroup[] = [
     load: async () => (await import('./agent-send-wait.js')).AGENT_SEND_WAIT_HANDLERS
   },
   {
+    name: 'custom-acp-agent',
+    keys: ['agent custom-acp set', 'agent custom-acp show'],
+    load: async () => (await import('./custom-acp-agent.js')).CUSTOM_ACP_AGENT_HANDLERS
+  },
+  {
     name: 'chat',
     keys: ['chat rename'],
     load: async () => (await import('./chat.js')).CHAT_HANDLERS
