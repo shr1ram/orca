@@ -11,6 +11,10 @@ export const LAZY_HOST_RPC_METHOD_GROUPS: readonly LazyRpcMethodGroup[] = [
     async () => (await import('./agent-hooks/agent-hooks')).AGENT_HOOK_METHODS
   ),
   prefixRpcMethodGroup(
+    ['assistant.'],
+    async () => (await import('./assistants/assistant-methods')).ASSISTANT_METHODS
+  ),
+  prefixRpcMethodGroup(
     ['customAcpAgent.'],
     async () => (await import('./agent-launch/custom-acp-agent-methods')).CUSTOM_ACP_AGENT_METHODS
   ),

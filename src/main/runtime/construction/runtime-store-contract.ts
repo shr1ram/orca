@@ -186,6 +186,7 @@ export type RuntimeStore = {
     customAcpAgentName?: GlobalSettings['customAcpAgentName']
     customAcpAgentReportedName?: GlobalSettings['customAcpAgentReportedName']
     customAcpAgentIcon?: GlobalSettings['customAcpAgentIcon']
+    assistants?: GlobalSettings['assistants']
     agentPermissionDefault?: GlobalSettings['agentPermissionDefault']
     agentPermissionOverrides?: GlobalSettings['agentPermissionOverrides']
     terminalWindowsShell?: GlobalSettings['terminalWindowsShell']

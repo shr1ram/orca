@@ -9,6 +9,7 @@ import type { FolderWorkspaceCreateResult } from '../../shared/folder-workspaces
 import type { RuntimeGroupFolderCreateInput } from '../runtime/workspaces/creation/runtime-group-folder-setup'
 import { addAssistant, pinAssistantChat, removeAssistant } from './assistant-handlers'
 import { assistantsRootFolder } from './assistants-root'
+import { pinAssistantOnce, unpinAssistantMatching } from './assistant-cli-operations'
 
 function harness() {
   let assistants: AssistantRecord[] = []
@@ -84,5 +85,26 @@ describe('pinning an assistant chat', () => {
 
     pinAssistantChat(store, { id, key: 'agent-2', title: 'Named', pinned: false, aliases })
     expect(listed()[0].pinnedChats?.map((pin) => pin.key)).toEqual(['other', 'last'])
+  })
+})
+
+describe('assistants from the CLI', () => {
+  it('pins an agent to a folder once, and unpins it by agent and folder', async () => {
+    const { store, runtime, listed } = harness()
+    const first = await pinAssistantOnce(store, runtime, { agent: 'claude', folderPath: '/notes' })
+    const again = await pinAssistantOnce(store, runtime, {
+      agent: 'claude',
+      folderPath: '/notes/../notes'
+    })
+    expect(first).toMatchObject({ created: true, folderPath: '/notes' })
+    expect(again).toMatchObject({ created: false, id: first.id })
+    expect(listed()).toHaveLength(1)
+
+    expect(
+      unpinAssistantMatching(store, { agent: 'claude', folderPath: '/other' }).removed
+    ).toEqual([])
+    const { removed } = unpinAssistantMatching(store, { agent: 'claude', folderPath: '/notes' })
+    expect(removed.map((entry) => entry.id)).toEqual([first.id])
+    expect(listed()).toEqual([])
   })
 })
