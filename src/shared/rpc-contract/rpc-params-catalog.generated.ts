@@ -166,6 +166,7 @@ import {
   SourceRequest,
   WriteRequest
 } from './artifacts/artifacts-params'
+import { AssistantPinParams, AssistantUnpinParams } from './assistants/assistant-params'
 import {
   AutomationCreate,
   AutomationId,
@@ -1462,6 +1463,9 @@ export const RPC_PARAMS_BY_METHOD = {
   'artifacts.share': WriteRequest,
   'artifacts.unshare': SourceRequest,
   'artifacts.update': WriteRequest,
+  'assistant.list': null,
+  'assistant.pin': AssistantPinParams,
+  'assistant.unpin': AssistantUnpinParams,
   'automation.cancelRun': AutomationRunCancel,
   'automation.create': AutomationCreate,
   'automation.delete': AutomationId,
