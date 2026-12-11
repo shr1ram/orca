@@ -5,17 +5,20 @@ import {
   resolveTuiAgentLaunchArgs,
   type AgentLaunchProfileSettings
 } from '../../../shared/agent-launch/choices/tui-agent-launch-defaults'
-import { tokenizeStartupCommand } from '../../../shared/agent-launch/startup/tui-agent-startup-shell'
+import {
+  tokenizeStartupCommand,
+  type AgentStartupShell
+} from '../../../shared/agent-launch/startup/tui-agent-startup-shell'
 import { resolveLocalWindowsAgentStartupShell } from '../../../shared/shell/launch/windows-terminal-shell'
 import { resolveCachedWindowsTerminalShell } from '../../pty/shell-startup/git-bash'
 
 /** Match terminal argument grouping before filtering provider-owned flags. */
-export function structuredAgentConfiguredArgs(
-  agent: string,
-  settings: AgentLaunchProfileSettings & Partial<Pick<GlobalSettings, 'terminalWindowsShell'>>,
+/** The shell whose rules this host's Arguments text is read with. */
+export function structuredAgentArgsShell(
+  settings: Partial<Pick<GlobalSettings, 'terminalWindowsShell'>>,
   platform: NodeJS.Platform = process.platform
-): string[] {
-  const shell =
+): AgentStartupShell {
+  return (
     resolveLocalWindowsAgentStartupShell({
       platform,
       isRemote: false,
@@ -24,6 +27,15 @@ export function structuredAgentConfiguredArgs(
         platform
       )
     }) ?? 'posix'
+  )
+}
+
+export function structuredAgentConfiguredArgs(
+  agent: string,
+  settings: AgentLaunchProfileSettings & Partial<Pick<GlobalSettings, 'terminalWindowsShell'>>,
+  platform: NodeJS.Platform = process.platform
+): string[] {
+  const shell = structuredAgentArgsShell(settings, platform)
   const parsed = tokenizeStartupCommand(
     isTuiAgent(agent)
       ? projectAgentLaunchProfile(
