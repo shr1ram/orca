@@ -14,6 +14,8 @@ export type GridViewSnapshot = {
   focused: boolean
   returnWorkspaceId: string | null
   hostByWorkspaceId: Readonly<Record<string, ExecutionHostId>>
+  /** Cells tagged "come back later". */
+  laterByWorkspaceId: Readonly<Record<string, true>>
 }
 
 // Legacy localStorage key, migrated to the main-process file once (see loadSavedGridView).
@@ -24,7 +26,8 @@ export function serializeGridView(snapshot: GridViewSnapshot): string {
     columns: snapshot.columns,
     focused: snapshot.focused,
     returnWorkspaceId: snapshot.returnWorkspaceId,
-    hostByWorkspaceId: snapshot.hostByWorkspaceId
+    hostByWorkspaceId: snapshot.hostByWorkspaceId,
+    later: Object.keys(snapshot.laterByWorkspaceId)
   })
 }
 
@@ -47,6 +50,7 @@ export function parseGridView(raw: string | null): GridViewSnapshot | null {
     focused?: unknown
     returnWorkspaceId?: unknown
     hostByWorkspaceId?: unknown
+    later?: unknown
   } = value
   if (!Array.isArray(record.columns)) {
     return null
@@ -86,7 +90,21 @@ export function parseGridView(raw: string | null): GridViewSnapshot | null {
       }
     }
   }
-  return { columns, focused: record.focused === true, returnWorkspaceId, hostByWorkspaceId }
+  const laterByWorkspaceId: Record<string, true> = {}
+  if (Array.isArray(record.later)) {
+    for (const id of record.later) {
+      if (typeof id === 'string' && seen.has(id)) {
+        laterByWorkspaceId[id] = true
+      }
+    }
+  }
+  return {
+    columns,
+    focused: record.focused === true,
+    returnWorkspaceId,
+    hostByWorkspaceId,
+    laterByWorkspaceId
+  }
 }
 
 function gridViewStateApi(): NonNullable<typeof window.api.gridViewState> | null {

@@ -19,7 +19,13 @@ import { folderWorkspaceKey } from '../../../../../shared/workspace/identity/wor
 
 it('a first drop with no view puts the dropped workspace beside the active one', () => {
   gridViewStore.setState(
-    { columns: [], focused: false, returnWorkspaceId: null, hostByWorkspaceId: {} },
+    {
+      columns: [],
+      focused: false,
+      returnWorkspaceId: null,
+      hostByWorkspaceId: {},
+      laterByWorkspaceId: {}
+    },
     true
   )
   useAppStore.setState({ activeWorktreeId: 'active', activeWorkspaceExecutionHostId: 'local' })
