@@ -1,15 +1,14 @@
 import React from 'react'
 import { useStore } from 'zustand'
 import { cn } from '@/lib/class-names'
-import { useAppStore } from '@/store'
-import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { useAppStoreFields, useAppStoreKey } from '@/store/use-app-store-keys'
 import { gridViewStore } from '@/lib/workspace/grid-view/grid-view-core-store'
 import { layoutGridView, numberGridViewCells } from '@/lib/workspace/grid-view/grid-view-layout'
 import { useCanUseGridView } from '@/lib/workspace/grid-view/grid-view-store'
 import { getRepoExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 import type { GroupHeaderRow } from '../../../../../../shared/sidebar-list/row-types'
 import type { GridViewColumns } from '@/lib/workspace/grid-view/grid-view-layout'
-import { selectGridCellShowsUnread } from '@/components/terminal/workbench/use-grid-cell-unread'
+import { useGridCellUnreadWhen } from '@/components/terminal/workbench/use-grid-cell-unread'
 import {
   onlyFolderWorkspaceKeyOfProjectGroup,
   onlyWorkspaceIdOfRepoOnHost
@@ -71,9 +70,7 @@ export function useSidebarGridCellMark(
   )
   const activeWorkspaceId = useAppStoreKey('activeWorktreeId')
   const isCell = workspaceId !== null && columns.some((column) => column.includes(workspaceId))
-  const unread = useAppStore((state) =>
-    isCell ? selectGridCellShowsUnread(state, workspaceId) : false
-  )
+  const unread = useGridCellUnreadWhen(isCell, workspaceId)
   return React.useMemo(
     () =>
       workspaceId === null
@@ -139,18 +136,21 @@ export function ProjectHeaderGridCellBadge({
     : projectGroup && 'createdFrom' in projectGroup
       ? getRepoExecutionHostId(projectGroup)
       : undefined
-  const workspaceId = useAppStore((state) => {
-    if (groupBy !== 'repo') {
-      return null
+  const workspaceId = useAppStoreFields(
+    ['worktreesByRepo', 'folderWorkspaces', 'projectGroups'],
+    (state) => {
+      if (groupBy !== 'repo') {
+        return null
+      }
+      if (repo) {
+        return onlyWorkspaceIdOfRepoOnHost(state, repo)
+      }
+      if (typeof projectGroup?.id !== 'string') {
+        return null
+      }
+      // A header for one host's copy of the group counts only that host's workspaces.
+      return onlyFolderWorkspaceKeyOfProjectGroup(state, projectGroup.id, hostId)
     }
-    if (repo) {
-      return onlyWorkspaceIdOfRepoOnHost(state, repo)
-    }
-    if (typeof projectGroup?.id !== 'string') {
-      return null
-    }
-    // A header for one host's copy of the group counts only that host's workspaces.
-    return onlyFolderWorkspaceKeyOfProjectGroup(state, projectGroup.id, hostId)
-  })
+  )
   return <SidebarGridCellBadge mark={useSidebarGridCellMark(workspaceId, hostId)} />
 }

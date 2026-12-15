@@ -1,7 +1,7 @@
 import { focusActiveCellForRightSidebar } from '@/lib/workspace/grid-view/grid-view-activation'
 import { useEffect, useRef } from 'react'
 import { useAppStore } from '@/store'
-import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { subscribeAppStoreKeys, useAppStoreKey } from '@/store/use-app-store-keys'
 import { enterGridViewFocus, gridViewStore } from '@/lib/workspace/grid-view/grid-view-store'
 import { inGrid } from '@/lib/workspace/grid-view/grid-view-core-store'
 
@@ -32,16 +32,15 @@ export function useGridViewReturnTracking(): void {
  * grid shows, the request opens the active cell alone, where the sidebar shows.
  */
 export function useRightSidebarRequestsLeaveGrid(): void {
-  useEffect(
-    () =>
-      useAppStore.subscribe((state, previous) => {
-        if (
-          state.rightSidebarRouteRequestId !== previous.rightSidebarRouteRequestId &&
-          focusActiveCellForRightSidebar()
-        ) {
-          state.setRightSidebarOpen(true)
-        }
-      }),
-    []
-  )
+  useEffect(() => {
+    let previous = useAppStore.getState().rightSidebarRouteRequestId
+    return subscribeAppStoreKeys(['rightSidebarRouteRequestId'], () => {
+      const state = useAppStore.getState()
+      const changed = state.rightSidebarRouteRequestId !== previous
+      previous = state.rightSidebarRouteRequestId
+      if (changed && focusActiveCellForRightSidebar()) {
+        state.setRightSidebarOpen(true)
+      }
+    })
+  }, [])
 }

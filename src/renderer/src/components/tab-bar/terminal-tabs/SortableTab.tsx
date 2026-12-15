@@ -10,8 +10,7 @@ import { TabRenameInput } from '../strip/TabRenameInput'
 import { TabHoverCard } from '../strip/TabHoverCard'
 import type { SortableTabProps } from './sortable-tab-props'
 
-import { useAppStore } from '@/store'
-import { useAppStoreFields } from '@/store/use-app-store-keys'
+import { useAppStoreFields, useAppStoreFieldsWhen } from '@/store/use-app-store-keys'
 import { getDropIndicatorClasses, getTabRootStateClasses } from '../strip/drop-indicator'
 import { preventMiddleButtonDefault } from '../strip/middle-button-default-guard'
 import { useSortableTabRename } from './use-sortable-tab-rename'
@@ -102,8 +101,23 @@ export default function SortableTab({
       })
   )
   // A grid cell's tab follows its header: an unacknowledged finished turn is unread too.
-  const hasGridCellUnread = useAppStore(
-    (s) => inGridCell && gridTabHasUnread(s, tab.worktreeId, statusTabId, isActive)
+  const hasGridCellUnread = useAppStoreFieldsWhen(
+    inGridCell,
+    [
+      'agentStatusByPaneKey',
+      'acknowledgedAgentsByPaneKey',
+      'unreadTerminalTabs',
+      'unreadAgentCompletionPanes',
+      'tabsByWorktree',
+      'worktreesByRepo',
+      'folderWorkspaces',
+      'repos',
+      'projectGroups',
+      'detectedWorktreesByRepo',
+      'floatingWorkspacePath'
+    ],
+    (s) => gridTabHasUnread(s, tab.worktreeId, statusTabId, isActive),
+    false
   )
   const hasUnreadActivity = hasOwnUnreadActivity || hasGridCellUnread
   const { activityStatus, programProgress } = useTerminalTabActivity({

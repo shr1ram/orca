@@ -8,8 +8,7 @@ import {
 } from '@/lib/workspace/grid-view/grid-view-core-store'
 import { GridCellLaterButton } from './GridCellLaterButton'
 import { withShortcutHint } from '@/lib/keyboard/with-shortcut-hint'
-import { useAppStore } from '@/store'
-import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { useAppStoreFields, useAppStoreKey } from '@/store/use-app-store-keys'
 import { useWorktreeMap } from '@/store/slices/worktrees/listing/use-worktree-catalog'
 import type { GridViewCellRect } from '@/lib/workspace/grid-view/grid-view-layout'
 import { LayoutGrid, X } from 'lucide-react'
@@ -58,7 +57,7 @@ function useWorkspaceTitle(workspaceId: string, path: string): string {
     (repos) => repos.find((repo) => repo.id === worktree?.repoId)?.displayName
   )
   // A folder workspace is named in its project's own rows: "Project · name".
-  const folderTitle = useAppStore((state) => {
+  const folderTitle = useAppStoreFields(['projectGroups', 'folderWorkspaces'], (state) => {
     const scope = parseWorkspaceKey(workspaceId)
     if (scope?.type !== 'folder') {
       return null
