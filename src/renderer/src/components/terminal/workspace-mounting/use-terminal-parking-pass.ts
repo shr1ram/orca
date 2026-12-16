@@ -60,7 +60,6 @@ export function useTerminalParkingPass(
   const previousController = useRef<TerminalParkingFoundation | null>(null)
   const forcedParking = useRef<ReadonlySet<string>>(new Set())
   const exemptionByWorktree = useRef(new Map<string, ReadonlySet<string>>())
-  // oxlint-disable-next-line react-doctor/effect-needs-cleanup -- recheck timers live in pass.parkingTimers across passes; each pass clears a worktree's timer before setting a new one.
   useEffect(() => {
     const previous = previousController.current
     previousController.current = controller
