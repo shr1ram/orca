@@ -16,8 +16,7 @@ import {
   gridViewStore,
   inGrid,
   keepHosts,
-  keepLater,
-  clearGridCellLater,
+  clearWorkspaceLater,
   shownGridColumns,
   type GridViewState
 } from './grid-view-core-store'
@@ -76,9 +75,18 @@ export function flushGridViewSave(): void {
 if (!isWebClient()) {
   globalThis.addEventListener?.('pagehide', flushGridViewSave)
   void loadSavedGridView().then((saved) => {
-    // A view built before the load answered wins over the saved one.
-    if (saved && gridViewStore.getState() === CLOSED) {
+    // A view built before the load answered wins over the saved one; tags from both stay.
+    const current = gridViewStore.getState()
+    if (saved && current === CLOSED) {
       gridViewStore.setState(saved, true)
+    } else if (saved) {
+      gridViewStore.setState(
+        {
+          ...(current.columns.length > 0 ? current : saved),
+          laterByWorkspaceId: { ...saved.laterByWorkspaceId, ...current.laterByWorkspaceId }
+        },
+        true
+      )
     }
     hadOwnGridView = saved !== null
     hydrated = true
@@ -123,8 +131,7 @@ export function addWorkspaceToGridView(
   gridViewStore.setState({
     columns: next,
     focused: false,
-    hostByWorkspaceId: keepHosts(hosts, next),
-    laterByWorkspaceId: keepLater(gridViewStore.getState().laterByWorkspaceId, next)
+    hostByWorkspaceId: keepHosts(hosts, next)
   })
   return true
 }
@@ -134,8 +141,7 @@ export function setGridViewColumns(columns: GridViewColumns): void {
   gridViewStore.setState({
     columns,
     focused: false,
-    hostByWorkspaceId: keepHosts(hostByWorkspaceId, columns),
-    laterByWorkspaceId: keepLater(gridViewStore.getState().laterByWorkspaceId, columns)
+    hostByWorkspaceId: keepHosts(hostByWorkspaceId, columns)
   })
 }
 
@@ -149,13 +155,16 @@ export function removeWorkspaceFromGridView(workspaceId: string): void {
   }
   gridViewStore.setState({
     columns,
-    hostByWorkspaceId: keepHosts(state.hostByWorkspaceId, columns),
-    laterByWorkspaceId: keepLater(gridViewStore.getState().laterByWorkspaceId, columns)
+    hostByWorkspaceId: keepHosts(state.hostByWorkspaceId, columns)
   })
 }
 
+/** Ends the view; later tags are the workspaces', not the view's, so they stay. */
 export function closeGridView(): void {
-  gridViewStore.setState(CLOSED)
+  gridViewStore.setState({
+    ...CLOSED,
+    laterByWorkspaceId: gridViewStore.getState().laterByWorkspaceId
+  })
 }
 
 export function hasGridView(): boolean {
@@ -254,8 +263,8 @@ export async function adoptLegacyGridViewIfNone(
   }
 }
 
-/** A chat message the user sent is acting on its workspace: that cell's later tag is done. */
-export function clearGridCellLaterForChatSession(sessionId: string): void {
+/** A chat message the user sent is acting on its workspace: that workspace's later tag is done. */
+export function clearLaterForChatSession(sessionId: string): void {
   const { laterByWorkspaceId } = gridViewStore.getState()
   if (Object.keys(laterByWorkspaceId).length === 0) {
     return
@@ -263,7 +272,7 @@ export function clearGridCellLaterForChatSession(sessionId: string): void {
   const { unifiedTabsByWorktree } = useAppStore.getState()
   for (const workspaceId of Object.keys(laterByWorkspaceId)) {
     if (unifiedTabsByWorktree[workspaceId]?.some((tab) => tab.entityId === sessionId)) {
-      clearGridCellLater(workspaceId)
+      clearWorkspaceLater(workspaceId)
     }
   }
 }

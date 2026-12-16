@@ -14,8 +14,18 @@ export type GridViewSnapshot = {
   focused: boolean
   returnWorkspaceId: string | null
   hostByWorkspaceId: Readonly<Record<string, ExecutionHostId>>
-  /** Cells tagged "come back later". */
+  /** Workspaces tagged "come back later", in the grid or not. */
   laterByWorkspaceId: Readonly<Record<string, true>>
+}
+
+// Keeps the file under main's 64 KB bound with long workspace ids.
+const MAX_LATER_TAGS = 200
+
+const NO_VIEW: Omit<GridViewSnapshot, 'laterByWorkspaceId'> = {
+  columns: [],
+  focused: false,
+  returnWorkspaceId: null,
+  hostByWorkspaceId: {}
 }
 
 // Legacy localStorage key, migrated to the main-process file once (see loadSavedGridView).
@@ -27,7 +37,7 @@ export function serializeGridView(snapshot: GridViewSnapshot): string {
     focused: snapshot.focused,
     returnWorkspaceId: snapshot.returnWorkspaceId,
     hostByWorkspaceId: snapshot.hostByWorkspaceId,
-    later: Object.keys(snapshot.laterByWorkspaceId)
+    later: Object.keys(snapshot.laterByWorkspaceId).slice(0, MAX_LATER_TAGS)
   })
 }
 
@@ -74,8 +84,17 @@ export function parseGridView(raw: string | null): GridViewSnapshot | null {
       columns.push(cells)
     }
   }
+  const laterByWorkspaceId: Record<string, true> = {}
+  if (Array.isArray(record.later)) {
+    for (const id of record.later.slice(0, MAX_LATER_TAGS)) {
+      if (typeof id === 'string' && id) {
+        laterByWorkspaceId[id] = true
+      }
+    }
+  }
+  // Fewer than two cells is no view, but its workspaces' later tags still load.
   if (seen.size < 2) {
-    return null
+    return Object.keys(laterByWorkspaceId).length > 0 ? { ...NO_VIEW, laterByWorkspaceId } : null
   }
   const returnWorkspaceId =
     typeof record.returnWorkspaceId === 'string' && seen.has(record.returnWorkspaceId)
@@ -87,14 +106,6 @@ export function parseGridView(raw: string | null): GridViewSnapshot | null {
       const hostId = typeof host === 'string' ? normalizeExecutionHostId(host) : null
       if (hostId && seen.has(id)) {
         hostByWorkspaceId[id] = hostId
-      }
-    }
-  }
-  const laterByWorkspaceId: Record<string, true> = {}
-  if (Array.isArray(record.later)) {
-    for (const id of record.later) {
-      if (typeof id === 'string' && seen.has(id)) {
-        laterByWorkspaceId[id] = true
       }
     }
   }
@@ -155,7 +166,11 @@ export async function adoptLegacyGridView(
     { snapshot: readLegacyGridView(), forget: async () => forgetLegacyGridView() }
   ]
   for (const { snapshot, forget } of sources) {
-    if (snapshot && gridViewWorkspaceIds(snapshot.columns).every(isOwnWorkspace)) {
+    if (
+      snapshot &&
+      snapshot.columns.length > 0 &&
+      gridViewWorkspaceIds(snapshot.columns).every(isOwnWorkspace)
+    ) {
       if (!(await api.write(serializeGridView(snapshot)).catch(() => false))) {
         return null
       }
@@ -168,6 +183,10 @@ export async function adoptLegacyGridView(
 
 export function saveGridView(snapshot: GridViewSnapshot): void {
   void gridViewStateApi()
-    ?.write(snapshot.columns.length > 0 ? serializeGridView(snapshot) : null)
+    ?.write(
+      snapshot.columns.length > 0 || Object.keys(snapshot.laterByWorkspaceId).length > 0
+        ? serializeGridView(snapshot)
+        : null
+    )
     .catch(() => false)
 }
