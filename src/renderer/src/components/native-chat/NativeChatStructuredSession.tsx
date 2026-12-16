@@ -5,6 +5,7 @@ import { NativeChatUsageLimitActionsProvider } from './usage/NativeChatUsageLimi
 import { NativeChatStructuredDockFooter } from './pane/dock/NativeChatStructuredDockFooter'
 import { NativeChatOrcaStopContext } from './messages/notices/native-chat-orca-stop-context'
 import { useNativeChatHandOff } from './pane/actions/use-native-chat-hand-off'
+import { useNativeChatRefreshFromAgent } from './pane/actions/use-native-chat-refresh-from-agent'
 import { useNativeChatStructuredPaneNotices } from '@/components/native-chat/messages/notices/use-native-chat-structured-pane-notices'
 import { useNativeChatSessionSwapState } from './pane/ownership/use-native-chat-session-swap-state'
 import { useStructuredChatLiveSession } from './session/structured/use-structured-chat-live-session'
@@ -136,6 +137,7 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
     epoch: controller.epoch,
     focusComposer
   })
+  const refreshFromAgent = useNativeChatRefreshFromAgent(props, controller)
   const paneCommands = useStructuredNativeChatPaneCommands({
     pane: activeProps,
     handOff,
@@ -261,7 +263,8 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
               activeProps,
               ownerWorktreeId,
               surface.appearance.colorScheme,
-              handOff
+              handOff,
+              refreshFromAgent
             )}
             <NativeChatWorkerAutoCloseBanner pane={activeProps} />
             <NativeChatDockTranscript>

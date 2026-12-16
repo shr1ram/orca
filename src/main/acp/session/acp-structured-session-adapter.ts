@@ -31,6 +31,7 @@ import { AcpTextTasks } from '../text-task/acp-text-task'
 import { supportsAcpStructuredLocation } from './acp-structured-location-support'
 import { acpAcquireFailure } from './start/acp-startup-outcome'
 import { openAcpStart } from './start/acp-structured-start-open'
+import { acpAtRestHistoryMethods } from '../history/acp-outside-history'
 import { orchestrationMailNotice } from '../../../shared/agent-session/journal/agent-session-message-source'
 
 type SessionAdapter = adapterTypes.StructuredAgentSessionAdapter
@@ -49,8 +50,7 @@ export class AcpStructuredSessionAdapter implements SessionAdapter {
   private readonly preparingMail = new WeakMap<AcpStructuredSession, number>()
   constructor(private readonly deps: adapterDeps.AcpStructuredSessionAdapterDeps) {
     this.atRestCommands = deps.atRestCommands
-    const { reconcileAtRestHistory, forgetAtRestHistory } = deps.spec
-    Object.assign(this, reconcileAtRestHistory && { reconcileAtRestHistory, forgetAtRestHistory })
+    Object.assign(this, acpAtRestHistoryMethods(deps.spec))
     this.children = new AcpStructuredChildren(deps)
     this.copies = new AcpConversationCopies(deps)
     this.textTasks = new AcpTextTasks(deps)

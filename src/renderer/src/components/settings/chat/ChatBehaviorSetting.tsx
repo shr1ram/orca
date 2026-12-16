@@ -74,6 +74,7 @@ export function ChatBehaviorSetting({
     entries.composerMarkdown,
     entries.composerDetails,
     entries.continueInTerminalButton,
+    entries.refreshFromAgent,
     entries.promptSuggestions,
     entries.shellEnvironment
   ]
@@ -90,6 +91,7 @@ export function ChatBehaviorSetting({
   const composerDetailsShown = settings.nativeChatComposerDetails === true
   const continueInTerminalButtonShown = settings.nativeChatContinueInTerminalButton !== false
   const promptSuggestions = nativeChatShowsPromptSuggestions(settings)
+  const refreshFromAgent = settings.nativeChatRefreshFromAgent === true
   return (
     <SettingsGroup id="chat-behavior" title={getChatBehaviorTitle(t)}>
       <ChatPermissionSetting
@@ -312,6 +314,20 @@ export function ChatBehaviorSetting({
           onChange={() =>
             updateSettings({ nativeChatContinueInTerminalButton: !continueInTerminalButtonShown })
           }
+        />
+      </SearchableSetting>
+      <SearchableSetting
+        {...entries.refreshFromAgent}
+        id={entries.refreshFromAgent.targetSectionId}
+        forceVisible={forceVisible}
+        className="max-w-none"
+      >
+        <SettingsSwitchRow
+          label={entries.refreshFromAgent.title}
+          description={entries.refreshFromAgent.description}
+          checked={refreshFromAgent}
+          ariaLabel={entries.refreshFromAgent.title}
+          onChange={() => updateSettings({ nativeChatRefreshFromAgent: !refreshFromAgent })}
         />
       </SearchableSetting>
       <SearchableSetting

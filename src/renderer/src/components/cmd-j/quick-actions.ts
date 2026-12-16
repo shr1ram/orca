@@ -23,6 +23,7 @@ import {
 } from './quick-action-context'
 import { translate } from '@/i18n/i18n'
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
+import { getNativeChatRefreshQuickAction } from './native-chat-refresh-quick-action'
 import { getNativeChatSplitQuickActions } from './native-chat-split-quick-actions'
 import { getEditorReloadQuickAction } from './editor-reload-quick-action'
 
@@ -201,6 +202,7 @@ export const getCmdJQuickActions = createLocalizedCatalog((): CmdJQuickAction[] 
     isAvailable: workspaceActionAvailability,
     run: (ctx) => runWorkspaceAction(ctx, ctx.openNewTerminalTab)
   },
+  getNativeChatRefreshQuickAction(),
   ...getNativeChatSplitQuickActions(),
   getEditorReloadQuickAction(),
   {

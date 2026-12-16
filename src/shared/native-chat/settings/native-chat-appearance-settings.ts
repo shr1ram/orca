@@ -47,6 +47,9 @@ export type NativeChatGlobalSettings = {
   nativeChatComposerDetails?: boolean
   /** The chat header's Continue in terminal button; off for new profiles, on for older ones. */
   nativeChatContinueInTerminalButton?: boolean
+  /** While an idle chat is shown, ask its agent now and then for turns made outside Orca (as on the
+   *  agent's own website) and add them. Absent means off. */
+  nativeChatRefreshFromAgent?: boolean
 }
 
 /** Not written into default settings, so flipping this reaches everyone who never chose. */

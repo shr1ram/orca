@@ -7,7 +7,10 @@ import type {
   AgentSessionOwnerObservation
 } from '../../../../shared/agent-session/lifecycle/leases/agent-session-conversation-view'
 import { keptRunningProviderRelayPid } from '../../../provider-relay/app-provider-relays'
-import type { StructuredAgentSessionConversationOpenDeps } from './structured-agent-session-conversation-open'
+import type {
+  StructuredAgentSessionConversationOpenDeps,
+  StructuredAgentSessionGoneRun
+} from './structured-agent-session-conversation-open'
 import type { StructuredAgentSessionHostSession } from './structured-agent-session-host-types'
 import { structuredAgentSessionKeptAtOpen } from './structured-agent-session-kept-at-open'
 import { createStructuredAgentSessionAtRestHistoryScheduler } from './structured-agent-session-at-rest-history-scheduler'
@@ -69,28 +72,35 @@ export type RefreshOpenAtRestHistoryContext = {
   signal?: AbortSignal
 }
 
+/** Runs the agent's transcript reconcile, or with `outside` its outside-history refresh in that
+ *  folder, on an open chat with no agent running; false when it could not run or failed. */
 export async function refreshOpenStructuredAgentSessionAtRestHistory(
   context: RefreshOpenAtRestHistoryContext,
-  sessionId: string
-): Promise<void> {
+  sessionId: string,
+  outside?: { cwd: string }
+): Promise<boolean> {
   const session = context.sessions.get(sessionId)
   const record = session ? context.deps.store.getConversation(sessionId) : null
   if (!session || !record) {
-    return
+    return false
   }
   const adapter = context.deps.agents?.registration(record.provider)?.adapter
+  const run: ((input: StructuredAgentSessionGoneRun) => Promise<void>) | undefined = outside
+    ? adapter?.refreshOutsideHistory &&
+      ((input) => adapter.refreshOutsideHistory!({ ...input, cwd: outside.cwd }))
+    : adapter?.reconcileAtRestHistory?.bind(adapter)
   if (
-    !adapter?.reconcileAtRestHistory ||
+    !run ||
     session.child ||
     context.isStarting(sessionId) ||
     keptRunningProviderRelayPid(sessionId) !== null ||
     isRewindInFlight(record) ||
     !isOwnerObservationAtRest(record.ownerObservation)
   ) {
-    return
+    return false
   }
   if (await structuredAgentSessionKeptAtOpen(record)) {
-    return
+    return false
   }
   const assertCurrent = buildAtRestAuthorityCheck(context.deps.store, record, () => {
     if (context.signal?.aborted || context.sessions.get(sessionId) !== session) {
@@ -102,25 +112,27 @@ export async function refreshOpenStructuredAgentSessionAtRestHistory(
   })
   try {
     assertCurrent()
-    await adapter.reconcileAtRestHistory({
+    await run({
       record,
       journal: session.journal,
       logger: context.deps.logger,
       assertCurrent,
       ...(context.signal ? { signal: context.signal } : {})
     })
+    return true
   } catch (error) {
     if (
       context.signal?.aborted ||
       (error instanceof Error && error.message.startsWith('session-'))
     ) {
-      return
+      return false
     }
     context.deps.logger.warn('reconciling external provider history on open failed', {
       scope: 'open-at-rest-history-reconcile',
       sessionId: record.sessionId,
       error
     })
+    return false
   }
 }
 
@@ -138,7 +150,7 @@ export function scheduleOpenStructuredAgentSessionAtRestHistory(
       return refreshOpenStructuredAgentSessionAtRestHistory(
         { deps, sessions, isStarting: (sid) => runtimeState.startFlights.has(sid), signal },
         sessionId
-      )
+      ).then(() => {})
     },
     watchClose: (sessionId, closed) =>
       context().sessions.observeConversationPublications(sessionId, {

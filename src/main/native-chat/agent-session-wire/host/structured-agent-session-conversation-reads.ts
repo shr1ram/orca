@@ -6,7 +6,10 @@ import {
   structuredAgentSessionCatalogScopeOwned
 } from '../options/structured-agent-session-catalog-reads'
 import { revealStructuredAgentSession } from './structured-agent-session-reveal'
-import { scheduleOpenStructuredAgentSessionAtRestHistory } from './structured-agent-session-at-rest-history-refresh'
+import {
+  refreshOpenStructuredAgentSessionAtRestHistory,
+  scheduleOpenStructuredAgentSessionAtRestHistory
+} from './structured-agent-session-at-rest-history-refresh'
 import type { StructuredAgentSessionConversations } from './structured-agent-session-conversations'
 import { hostStructuredAgentSessionCurrentWork } from '../observations/structured-agent-session-host-current-work'
 import type { AgentSessionSubscribeInput } from '../publication/subscribers/agent-session-subscribe-input'
@@ -160,6 +163,18 @@ export function createStructuredAgentSessionConversationReads(context: () => Rea
       },
       sessionLocation: (id: string): AgentSessionExecutionLocation | null =>
         context().deps.store.getConversation(id)?.location ?? null
+    },
+    /** Adds turns the chat's conversation gained outside this host, with no agent running; false
+     *  when it could not. */
+    refreshOutsideHistory: async (sessionId: string, cwd: string): Promise<boolean> => {
+      await context().conversation(sessionId)
+      const { deps, sessions, runtimeState } = context()
+      const isStarting = (id: string) => runtimeState.startFlights.has(id)
+      return refreshOpenStructuredAgentSessionAtRestHistory(
+        { deps, sessions, isStarting },
+        sessionId,
+        { cwd }
+      )
     },
     regenerateConversationName: (sessionId: string): boolean =>
       context().deps.conversationNaming?.regenerate(sessionId) ?? false,

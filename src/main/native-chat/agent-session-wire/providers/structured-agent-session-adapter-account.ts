@@ -15,6 +15,17 @@ export type StructuredAgentSessionAdapterAccount = {
   reconcileAtRestHistory?(input: StructuredAgentSessionGoneRun): Promise<void>
   /** Drops what reconciling cached for a closed chat. */
   forgetAtRestHistory?(sessionId: string): void
+  /** Whether this chat's conversation can be read from its agent outside a turn. */
+  readsOutsideHistory?(record: StructuredAgentSessionGoneRun['record']): boolean
+  /** Whether the agent's own record of the conversation, in the chat's folder `cwd`, changed since
+   *  this host last read it, as when another client of the agent continued it; null when it cannot
+   *  tell. */
+  outsideHistoryChanged?(
+    record: StructuredAgentSessionGoneRun['record'],
+    cwd: string
+  ): Promise<boolean | null>
+  /** Adds turns the conversation gained outside this host, with no child running. */
+  refreshOutsideHistory?(input: StructuredAgentSessionGoneRun & { cwd: string }): Promise<void>
 }
 
 /** How a provider stops, changes the permission mode of, and names the account of its children. */

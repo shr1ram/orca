@@ -1,5 +1,5 @@
 import { Fragment } from 'react'
-import { MessageSquarePlus, SquareSplitVertical } from 'lucide-react'
+import { MessageSquarePlus, RefreshCw, SquareSplitVertical } from 'lucide-react'
 import { ShortcutKeyCombo } from '@/components/ui/ShortcutKeyCombo'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -23,6 +23,7 @@ import { useBotHomeRuleApplies } from '@/lib/bot-host-status'
 import { NativeChatSettingsButton } from '../../appearance/NativeChatSettingsButton'
 import type { NativeChatStructuredViewProps } from '../../native-chat-view-types'
 import type { NativeChatHandOff } from './use-native-chat-hand-off'
+import type { NativeChatRefreshFromAgent } from './use-native-chat-refresh-from-agent'
 
 const HEADER_STYLE: React.CSSProperties & Record<'--orca-pane-title-bg', string> = {
   '--orca-pane-title-bg': 'var(--chat-canvas)'
@@ -37,7 +38,8 @@ export function NativeChatPaneHeader({
   nativeChat,
   focused,
   colorScheme,
-  handOff
+  handOff,
+  refresh
 }: {
   tabId: string
   worktreeId: string
@@ -46,6 +48,7 @@ export function NativeChatPaneHeader({
   focused: boolean
   colorScheme: React.CSSProperties['colorScheme']
   handOff?: NativeChatHeaderHandOff
+  refresh?: NativeChatRefreshFromAgent | null
 }): React.JSX.Element {
   const t = useTranslate()
   const actions = useStructuredChatPaneActions(tabId, worktreeId, groupId)
@@ -75,6 +78,7 @@ export function NativeChatPaneHeader({
   const light = colorScheme ? colorScheme === 'light' : !documentDark
   const split = t('components.native-chat.splitRight', 'Split Right')
   const splitShortcutCombos = useShortcutKeyComboDetails('terminal.splitRight')
+  const refreshLabel = t('components.native-chat.refreshFromAgent.label', 'Refresh from agent')
   const handOffLabel = t(
     'components.agentSessionContinuation.handOffToAnotherAgent',
     'Hand off to agent'
@@ -123,6 +127,28 @@ export function NativeChatPaneHeader({
             </TooltipTrigger>
             <TooltipContent side="bottom" sideOffset={4}>
               {handOffLabel}
+            </TooltipContent>
+          </Tooltip>
+        ) : null}
+        {refresh ? (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                type="button"
+                variant="pane-title"
+                size="icon-xs"
+                aria-label={refreshLabel}
+                disabled={refresh.disabled}
+                onClick={(event) => {
+                  event.stopPropagation()
+                  refresh.run()
+                }}
+              >
+                <RefreshCw className={refresh.refreshing ? 'size-3 animate-spin' : 'size-3'} />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="bottom" sideOffset={4}>
+              {refreshLabel}
             </TooltipContent>
           </Tooltip>
         ) : null}
@@ -192,7 +218,8 @@ export function nativeChatPaneHeader(
   >,
   worktreeId: string | null,
   colorScheme: React.CSSProperties['colorScheme'],
-  handOff?: NativeChatHandOff
+  handOff?: NativeChatHandOff,
+  refresh?: NativeChatRefreshFromAgent | null
 ): React.JSX.Element | null {
   return view.isVisible && worktreeId && view.groupId && !view.contextMenuActions ? (
     <NativeChatPaneHeader
@@ -207,6 +234,7 @@ export function nativeChatPaneHeader(
           ? { open: handOff.open, disabled: handOff.preparing || handOff.dialog !== null }
           : undefined
       }
+      refresh={refresh}
     />
   ) : null
 }

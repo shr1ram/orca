@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { noteAcpHistorySynced, syncedOnOpen } from '../../history/acp-outside-history'
 import {
   AgentSessionAcquisitionExitProvenError,
   AgentSessionAcquisitionExitUnprovenError,
@@ -119,7 +120,10 @@ export async function startAcpStructuredSession(
       },
       onConnectionLost: (session, error) => children.connectionLost(session, error),
       poisoned: { has: children.isPoisonedSession, clear: children.clearPoisonedSession },
-      onSettled: (settlement) => deps.onDispatchSettledLate?.({ sessionId, ...settlement }),
+      onSettled: (settlement) => {
+        noteAcpHistorySynced(sessionId)
+        deps.onDispatchSettledLate?.({ sessionId, ...settlement })
+      },
       forceClose: (id, reason) => children.stopAfterFailure(id, reason),
       interrupt: (id, reason) => children.interrupt(id, reason),
       recycleAfterCancelTimeout: (id, reason) => children.recycleAfterCancelTimeout(id, reason)
@@ -128,6 +132,8 @@ export async function startAcpStructuredSession(
       session.dispose()
       throw new Error('closed while starting')
     }
+    const open = session.open
+    session.open = (signal, options) => syncedOnOpen(sessionId, open(signal, options))
     children.sessions.set(sessionId, session)
     unpooledLogins?.applyPublished(sessionId, session)
     // Snapshot: a kept agent that exits later did take what this app sent it.

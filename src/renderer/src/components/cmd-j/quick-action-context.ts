@@ -10,6 +10,7 @@ import {
 import { selectWorktreesByRepo } from '@/store/workspaces/catalog/workspace-record-fields'
 import { readAppRuntimeStatuses } from '@/store/slices/runtime-status/views/app-runtime-status-binding'
 import { resolveActiveEditorReloadFileId } from './editor-reload-quick-action'
+import { resolveActiveChatSessionId } from './native-chat-refresh-quick-action'
 import type { AppState } from '@/store/types'
 import type { LocalFileUrl } from '../../../../shared/file-links/html-file-url'
 import type { Worktree } from '../../../../shared/worktree/types'
@@ -54,6 +55,8 @@ export type CmdJQuickActionContext = {
   splitActiveChat?: (direction: NativeChatSplitDirection) => boolean
   /** The active group's editor file that Reload File from Disk would act on, if any. */
   activeEditorReloadFileId?: string | null
+  /** The chat session of the active group's active tab, for Refresh from agent. */
+  activeChatSessionId?: string | null
 }
 
 export function resolveCmdJActiveGroupId(
@@ -208,7 +211,8 @@ export function buildCmdJQuickActionContext(args: {
       args.state,
       activeWorktreeId,
       activeGroupId
-    )
+    ),
+    activeChatSessionId: resolveActiveChatSessionId(args.state, activeWorktreeId, activeGroupId)
   }
 }
 

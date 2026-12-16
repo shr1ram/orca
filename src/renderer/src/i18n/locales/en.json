@@ -25375,6 +25375,17 @@
         "seconds": "{{seconds}}s",
         "minutesSeconds": "{{minutes}}m {{seconds}}s",
         "hoursMinutesSeconds": "{{hours}}h {{minutes}}m {{seconds}}s"
+      },
+      "refreshFromAgent": {
+        "label": "Refresh from agent",
+        "paletteDescription": "Read the active chat from its agent again, adding turns made outside Orca.",
+        "verbs": {
+          "refreshChat": "refresh chat",
+          "reloadChat": "reload chat",
+          "syncChat": "sync chat"
+        },
+        "busy": "The chat is working. Refresh it when it is idle.",
+        "failed": "Could not read this chat from its agent."
       }
     },
     "tab": {
@@ -25810,7 +25821,11 @@
         "composerMarkdownTitle": "Format Markdown as you type",
         "composerMarkdownCopy": "Preview formatting in the message box. The agent receives your original Markdown.",
         "composerMarkdownSearchMarkdown": "markdown",
-        "composerMarkdownSearchRichText": "rich text"
+        "composerMarkdownSearchRichText": "rich text",
+        "refreshFromAgentTitle": "Bring in turns made outside Orca",
+        "refreshFromAgentCopy": "While an idle chat is shown, Orca asks its agent every 45 seconds whether the conversation went on elsewhere, such as on the agent's website, and adds the new turns. Only for agents that list and reopen their conversations. Refresh from agent in the chat's header does this on request.",
+        "refreshFromAgentSearchSync": "sync",
+        "refreshFromAgentSearchRefresh": "refresh"
       },
       "voice": {
         "dictationLanguage": {
