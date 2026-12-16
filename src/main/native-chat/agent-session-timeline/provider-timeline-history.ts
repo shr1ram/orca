@@ -5,6 +5,17 @@ import { providerTimelineKeyPart } from './provider-timeline-identity'
 
 type ItemReader = (itemId: string) => AgentJournalRenderItem | null
 
+// The ACP agents whose replayed history a chat imports (their launch spec's `historyCatchUp`):
+// a turn imported once must read as history, or every later catch-up refuses the replay.
+const REPLAY_IMPORT_AGENTS = new Set([
+  'grok',
+  'opencode',
+  'opencode2',
+  'kilo',
+  'mimo-code',
+  'custom-acp'
+])
+
 export const HISTORICAL_FOLLOWUP_TURN_PREFIX = 'history-followup:'
 const HISTORICAL_FOLLOWUP_TURN_KEY_PREFIX = providerTimelineKeyPart(HISTORICAL_FOLLOWUP_TURN_PREFIX)
 
@@ -39,7 +50,7 @@ export function isHistoricalProviderTimelineItem(
     !turnItem ||
     !turn?.userItemId ||
     identity?.provider !== 'legacy' ||
-    !['grok', 'opencode', 'opencode2'].includes(identity.agent) ||
+    !REPLAY_IMPORT_AGENTS.has(identity.agent) ||
     identity.recordId !== `turn-lifecycle:${turn.turnId}`
   ) {
     return false

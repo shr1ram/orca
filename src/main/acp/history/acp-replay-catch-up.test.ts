@@ -91,4 +91,71 @@ describe('catching up a chat whose history could not be read up front', () => {
     expect(texts).toEqual(['What is in the folder?', 'Three notes.'])
     expect(items.some((item) => item.body.kind === 'status')).toBe(false)
   })
+
+  // A turn one catch-up imported must not block the next, which brings a later outside turn.
+  it.each(['custom-acp', 'kilo', 'mimo-code'])(
+    'catches %s up again after an earlier catch-up',
+    async (agent) => {
+      const root = await mkdtemp(join(tmpdir(), 'orca-acp-replay-catch-up-again-'))
+      const journal = await journals.open({
+        identity: {
+          sessionId: SESSION,
+          workspaceId: 'workspace-1',
+          hostId: 'local',
+          agent,
+          providerHandle: { transport: ACP_HANDLE_TRANSPORT, agent, nativeId: PROVIDER_SESSION }
+        } satisfies AgentSessionJournalIdentity,
+        stateDirectory: root,
+        now: () => 1_700_000_000
+      })
+      const deferred = createDeferredStructuredAgentSessionEventSink(testEventSinkLogging())
+      deferred.bind({ journal, fence: 1, publish: () => {} })
+      cleanups.push(async () => {
+        deferred.close()
+        await journals.closeAll()
+        await rm(root, { recursive: true, force: true })
+      })
+      const turn = (id: string, ask: string, answer: string): AcpLoadHistoryFrame[] =>
+        [
+          { kind: 'user', messageId: `${id}-user`, text: ask },
+          { kind: 'agent', messageId: `${id}-reply`, text: answer }
+        ].map(({ kind, messageId, text }) => ({
+          method: 'session/update',
+          params: {
+            sessionId: PROVIDER_SESSION,
+            update: {
+              sessionUpdate: `${kind}_message_chunk`,
+              messageId,
+              content: { type: 'text', text }
+            }
+          }
+        }))
+      const catchUp = (frames: AcpLoadHistoryFrame[]) =>
+        catchUpAcpHistory({
+          sessionId: SESSION,
+          agent,
+          providerSessionId: PROVIDER_SESSION,
+          dialect: {},
+          identity: 'user-message-id',
+          frames,
+          sink: deferred.sink,
+          assertCurrent: () => {}
+        })
+      const first = turn('a', 'First outside question', 'First answer.')
+      await catchUp(first)
+      await catchUp([...first, ...turn('b', 'Second outside question', 'Second answer.')])
+
+      const texts = (await readTestJournalItems(journal)).flatMap((item) =>
+        item.body.kind === 'message'
+          ? item.body.blocks.flatMap((block) => (block.type === 'text' ? [block.text] : []))
+          : []
+      )
+      expect(texts).toEqual([
+        'First outside question',
+        'First answer.',
+        'Second outside question',
+        'Second answer.'
+      ])
+    }
+  )
 })
