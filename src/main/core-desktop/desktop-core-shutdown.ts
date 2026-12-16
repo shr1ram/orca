@@ -59,6 +59,7 @@ function stopPluginsAndSessions(
   core.stopTeamPluginPolicy?.()
   core.stopTeamPluginPolicy = null
   if (core.runtime) {
+    core.runtime.disposeTerminalUsageLimit?.()
     disposeAgentCliAutoUpdate(core.runtime)
     getWorkspaceCleanupRunner(core.runtime)?.stop()
   }
@@ -219,10 +220,13 @@ export function beginDesktopCoreShutdown(
     return { sshShutdown, watcherShutdown, storeFlush }
   }
   // Removal writers and pending pane grids must settle before the profile freezes.
+  const pendingDisabledAutomationPersistence = core.pendingDisabledPluginAutomationPersistence
+  core.pendingDisabledPluginAutomationPersistence = null
   const finalSaves = Promise.all([
     paneGridFlush,
     paintLedgerSave,
     removalQuiescence,
+    pendingDisabledAutomationPersistence?.catch(() => {}),
     profileCheckpoint.catch(() => {})
   ]).then(([, , stopped]) => beginSshShutdownAndFinalSave(stopped))
   const sshShutdown = finalSaves.then((saves) => saves.sshShutdown)
